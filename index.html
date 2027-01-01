@@ -1439,6 +1439,7 @@
       const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
       const FOLDER_NAME = 'My Content Planner Media';
       const SYNC_FILE_NAME = 'planner_data.json';
+      const DRIVE_TOKEN_KEY = 'mc_gdrive_token_v1';
 
       let tokenClient = null;
       let accessToken = '';
@@ -1603,22 +1604,21 @@
         if (!accessToken) throw new Error('Google Drive not connected');
         const folderId = await ensureFolder();
         const metadata = {
-          name: `${Date.now()}_${file.name}`,
+          name: file.name || `image_${Date.now()}.png`,
           parents: folderId ? [folderId] : undefined
         };
         const form = new FormData();
         form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
         form.append('file', file);
 
-        const uploadRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+        const uploadRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name', {
           method: 'POST',
           headers: { Authorization: `Bearer ${accessToken}` },
           body: form
         });
         const uploaded = await uploadRes.json();
-        if (!uploaded.id) throw new Error('Upload failed');
+        if (!uploaded.id) throw new Error('Drive upload failed');
 
-        // Make ONLY this uploaded image viewable by direct link so your tablet loads it instantly
         await fetch(`https://www.googleapis.com/drive/v3/files/${uploaded.id}/permissions`, {
           method: 'POST',
           headers: {
@@ -1628,8 +1628,35 @@
           body: JSON.stringify({ role: 'reader', type: 'anyone' })
         });
 
-        // Direct high-res image URL that renders inline inside <img> on every device
         return `https://lh3.googleusercontent.com/d/${uploaded.id}`;
+      };
+
+      const setDriveConnectedUI = () => {
+        window.isGoogleDriveConnected = true;
+        updateDriveBtn(true, 'Drive Connected');
+        if (syncBtn) {
+          syncBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-emerald-400/50 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 flex items-center gap-1.5 hover:opacity-90 transition';
+          syncBtn.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Drive Live Sync</span>`;
+          syncBtn.onclick = () => window.pullDataFromGoogleDrive();
+        }
+      };
+
+      const saveDriveToken = (token, expiresInSec = 3500) => {
+        try {
+          const expiresAt = Date.now() + (Number(expiresInSec) - 60) * 1000;
+          localStorage.setItem(DRIVE_TOKEN_KEY, JSON.stringify({ token, expiresAt }));
+        } catch (e) {}
+      };
+
+      const loadSavedDriveToken = () => {
+        try {
+          const raw = localStorage.getItem(DRIVE_TOKEN_KEY);
+          if (!raw) return '';
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.token && parsed.expiresAt > Date.now()) return parsed.token;
+          localStorage.removeItem(DRIVE_TOKEN_KEY);
+        } catch (e) {}
+        return '';
       };
 
       const initTokenClient = () => {
@@ -1640,19 +1667,22 @@
           callback: (resp) => {
             if (resp && resp.access_token) {
               accessToken = resp.access_token;
-              window.isGoogleDriveConnected = true;
-              updateDriveBtn(true, 'Drive Connected');
-              if (syncBtn) {
-                syncBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-emerald-400/50 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 flex items-center gap-1.5 hover:opacity-90 transition';
-                syncBtn.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Drive Live Sync</span>`;
-                syncBtn.onclick = () => window.pullDataFromGoogleDrive();
-              }
+              saveDriveToken(resp.access_token, resp.expires_in || 3500);
+              setDriveConnectedUI();
               window.pullDataFromGoogleDrive();
             }
           }
         });
         return true;
       };
+
+      // Restore Drive connection automatically on page refresh (valid for ~1 hour)
+      const savedToken = loadSavedDriveToken();
+      if (savedToken) {
+        accessToken = savedToken;
+        setDriveConnectedUI();
+        window.pullDataFromGoogleDrive();
+      }
 
       if (btn) {
         btn.addEventListener('click', () => {
