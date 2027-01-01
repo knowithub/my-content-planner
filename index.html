@@ -1562,6 +1562,14 @@
           const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
             headers: { Authorization: `Bearer ${accessToken}` }
           });
+          if (res.status === 401) {
+            localStorage.removeItem(DRIVE_TOKEN_KEY);
+            accessToken = '';
+            window.isGoogleDriveConnected = false;
+            updateDriveBtn(false, '☁️ Connect Drive');
+            if (typeof showToast === 'function') showToast('Drive session expired — click Connect Drive again.');
+            return;
+          }
           if (!res.ok) return;
           const data = await res.json();
           if (data && Array.isArray(data.items)) {
