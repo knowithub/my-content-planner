@@ -1416,8 +1416,7 @@
 
     // Boot
     loadLocal();
-    if (state.items.length === 0) seedSamples();
-    else renderAll();
+    renderAll();
     // Restore 100% original-quality images from IndexedDB after refresh
     window.__idbReady = idbLoadAllImages().then((imgMap) => {
       let changed = false;
