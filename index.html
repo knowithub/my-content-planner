@@ -304,13 +304,10 @@
 
     function saveLocal(immediate = false) {
       const write = () => {
-        // 1. Persist 100% full-quality images to IndexedDB (no 5MB limit)
         idbSaveAllImages(state.items);
-        // 2. Persist all metadata & edits to localStorage without overflowing quota
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
         } catch (e) {
-          // If rawImages push localStorage over 5MB, save metadata cleanly while IndexedDB keeps the images
           try {
             const light = state.items.map((it) => ({ ...it, rawImages: [] }));
             localStorage.setItem(STORAGE_KEY, JSON.stringify(light));
@@ -369,7 +366,6 @@
       });
     }
 
-    // Create a crisp, lightweight preview (< 200 KB) so every device syncs instantly
     function createSyncPreview(dataUrl, maxDim = 1280, quality = 0.8) {
       return new Promise((resolve) => {
         const img = new Image();
@@ -570,7 +566,6 @@
       $('wsBackBtn').addEventListener('click', closeWorkspace);
       $('wsToggleEditPub')?.addEventListener('click', () => { state.wsEditPublished = !state.wsEditPublished; renderWorkspace(); });
 
-      // Facebook-style preview mode for Published items
       if (item.status === 'Published' && !state.wsEditPublished) {
         const imgs = item.rawImages || [];
         $('wsBody').innerHTML = `
@@ -617,7 +612,6 @@
         return;
       }
 
-      // Standard Editor Form
       const thumbLines = Math.min(10, Math.max(1, (item.thumbnailText || '').split('\n').length));
       $('wsBody').innerHTML = `
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -754,18 +748,7 @@
         </div>
       `;
 
-      // Bind editor listeners
       $('edTitle').addEventListener('input', (e) => { item.title = e.target.value; saveLocal(); });
-      $('edLink')?.addEventListener('input', (e) => {
-        item.sourceLink = e.target.value.trim();
-        const a = $('edOpenLink');
-        if (a) {
-          a.href = item.sourceLink || '#';
-          a.classList.toggle('opacity-40', !item.sourceLink);
-          a.classList.toggle('pointer-events-none', !item.sourceLink);
-        }
-        saveLocal();
-      });
       $('edRoughText').addEventListener('input', (e) => { item.roughText = e.target.value; saveLocal(); });
       $('edCopyDescBtn').addEventListener('click', () => copyText(item.roughText || ''));
       $('wsBody').querySelectorAll('[data-emoji]').forEach((b) => {
@@ -827,7 +810,6 @@
             if (!item.syncPreviews) item.syncPreviews = [];
             const originalUrl = reader.result;
             let driveDirectUrl = '';
-            // If Google Drive is connected, upload 100% original image directly to Drive
             if (typeof window.uploadFileToGoogleDrive === 'function' && window.isGoogleDriveConnected) {
               try {
                 if (statusText) statusText.textContent = `Uploading "${f.name}" to Google Drive...`;
@@ -953,12 +935,6 @@
         low: publishedOnly.filter((i) => i.performance === 'low').length,
         unrated: publishedOnly.filter((i) => !i.performance).length
       };
-      const typeCounts = {
-        Post: publishedOnly.filter((i) => i.contentType === 'Post').length,
-        Reel: publishedOnly.filter((i) => i.contentType === 'Reel').length,
-        Story: publishedOnly.filter((i) => i.contentType === 'Story').length,
-        YT: publishedOnly.filter((i) => (i.platforms || []).includes('YouTube Shorts')).length
-      };
 
       const groups = {};
       anItems.forEach((it) => {
@@ -971,9 +947,6 @@
       const maxTotal = Math.max(1, ...rows.map((r) => r.total));
       const pubRate = anItems.length ? Math.round((publishedOnly.length / anItems.length) * 100) : 0;
       const schedCount = anItems.filter((i) => i.status === 'Scheduled').length;
-      const selectedDatePosts = state.analyticsSelectedDate
-        ? anItems.filter((it) => it.status === 'Published' && it.date === state.analyticsSelectedDate)
-        : [];
 
       $('analyticsView').innerHTML = `
         <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1628] p-4 space-y-4 shadow-sm">
@@ -992,7 +965,6 @@
             </div>
           </div>
 
-          <!-- Summary Stats -->
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
               <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Total Items</div>
@@ -1012,7 +984,6 @@
             </div>
           </div>
 
-          <!-- Timeline Rows -->
           <div class="space-y-2">
             ${rows.map((r) => `
               <div class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 flex flex-wrap items-center justify-between gap-2">
@@ -1059,7 +1030,6 @@
             <button id="chBackBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-900 dark:text-white bg-slate-200 hover:bg-slate-300 dark:bg-slate-800">← Back to Board</button>
           </div>
 
-          <!-- Add / Edit Channel Form -->
           <div class="rounded-xl border ${editing ? 'border-indigo-400 bg-indigo-50/60 dark:bg-indigo-500/10' : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60'} p-3.5 space-y-2.5">
             <div class="text-[11px] font-extrabold uppercase tracking-wide ${editing ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-600 dark:text-slate-400'}">
               ${editing ? '✏️ Edit Channel' : '➕ Add New Channel'}
@@ -1088,7 +1058,6 @@
             </div>
           </div>
 
-          <!-- Platform Filter Chips -->
           <div class="flex flex-wrap items-center gap-1.5">
             <button data-ch-filter="ALL" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${state.channelFilterIcon === 'ALL' ? 'bg-indigo-600 text-white border-indigo-600' : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}">All (${state.channels.length})</button>
             ${CHANNEL_ICONS.map((ic) => {
@@ -1099,7 +1068,6 @@
             }).join('')}
           </div>
 
-          <!-- Channels Grid (supports 30+ cleanly) -->
           ${filteredChannels.length ? `
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
               ${filteredChannels.map((ch) => {
@@ -1246,36 +1214,6 @@
       else renderBinView();
     }
 
-    function seedSamples() {
-      const today = new Date();
-      const samples = [
-        { title: 'Kerala Heavy Rain Alert', status: 'Idea', contentType: 'Post', format: 'Breaking News' },
-        { title: 'ISRO New Satellite Launch', status: 'Script', contentType: 'Reel', format: 'Tech / AI', thumbnailText: 'ISRO NEW\nLAUNCH\n2027' },
-        { title: 'Kochi Metro Water Extension', status: 'Ready', contentType: 'Post', format: 'Local Kerala' },
-        { title: 'AI Tools for Creators', status: 'Scheduled', contentType: 'Reel', format: 'Tech / AI', platforms: ['Instagram', 'YouTube Shorts'] },
-        { title: 'Dr. Tessy Thomas — Missile Woman', status: 'Published', contentType: 'Post', format: 'Sentimental News', performance: 'top', roughText: 'മിസൈൽ ലോകത്ത് പുരുഷാധിപത്യം വാണിരുന്ന കാലത്ത്, സ്വന്തം കരുത്തും ബുദ്ധിയും കൊണ്ട് രാജ്യത്തിന്റെ അഗ്നി മിസൈൽ പദ്ധതിക്ക് ചുക്കാൻ പിടിച്ച ഒരു മലയാളി.' },
-        { title: 'Top 5 Weekend Trips from TVM', status: 'Published', contentType: 'Reel', format: 'Lifestyle', performance: 'high', platforms: ['Instagram', 'YouTube Shorts'] }
-      ];
-      samples.forEach((s, idx) => {
-        const d = new Date(today);
-        d.setDate(today.getDate() - idx);
-        const dateStr = d.toISOString().slice(0, 10);
-        const it = createItem(s.status, s.title);
-        it.date = dateStr;
-        it.contentType = s.contentType;
-        it.format = s.format;
-        if (s.platforms) it.platforms = s.platforms;
-        if (s.performance) it.performance = s.performance;
-        if (s.roughText) it.roughText = s.roughText;
-        if (s.thumbnailText) it.thumbnailText = s.thumbnailText;
-        if (s.status === 'Published') it.publishedAt = d.toISOString();
-      });
-      saveLocal(true);
-      renderAll();
-      showToast('Added sample items!');
-    }
-
-    // Global Listeners
     document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => { state.view = btn.dataset.navView; renderAll(); });
     });
@@ -1318,7 +1256,6 @@
       reader.readAsText(f);
     });
 
-    // Quick Planner Bot (Zero-Lag Local Commands)
     (function initQuickBot() {
       const botHtml = `
         <button id="botToggleBtn" title="Quick Assistant" class="fixed bottom-4 right-4 z-50 w-12 h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-xl flex items-center justify-center text-xl transition transform hover:scale-105">💬</button>
@@ -1333,10 +1270,10 @@
           <div id="botMessages" class="p-3 h-64 overflow-y-auto space-y-2 text-xs bg-slate-50 dark:bg-slate-900/50">
             <div class="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
               Hi! Try these fast commands:<br/>
-              • <b>add idea:</b> Kerala rain update<br/>
-              • <b>add script:</b> Viral reel hook<br/>
-              • <b>move</b> tessy <b>to</b> published<br/>
-              • <b>analytics</b> / <b>top</b> / <b>board</b> / <b>count</b>
+- <b>add idea:</b> Kerala rain update<br/>
+- <b>add script:</b> Viral reel hook<br/>
+- <b>move</b> tessy <b>to</b> published<br/>
+- <b>analytics</b> / <b>top</b> / <b>board</b> / <b>count</b>
             </div>
           </div>
           <div class="p-2 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1628] flex gap-1.5">
@@ -1415,10 +1352,8 @@
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { runCommand(input.value); input.value = ''; } });
     })();
 
-    // Boot
     loadLocal();
     renderAll();
-    // Restore 100% original-quality images from IndexedDB after refresh
     window.__idbReady = idbLoadAllImages().then((imgMap) => {
       let changed = false;
       state.items.forEach((it) => {
@@ -1433,7 +1368,7 @@
     });
   </script>
 
-  <!-- Google Drive 1-Click Upload Integration -->
+  <!-- Google Drive 1-Click Upload Integration (with Upload-Safe Silent Auto-Refresh) -->
   <script>
     (function initGoogleDriveIntegration() {
       const GOOGLE_CLIENT_ID = '188035938403-j70kt0ar2s784k66us26iab2pg0v6e78.apps.googleusercontent.com';
@@ -1448,10 +1383,15 @@
       let syncFileIdCache = '';
       let driveSyncTimer = null;
       let isDriveSyncing = false;
+      let activeUploadsCount = 0;
+      let refreshTimer = null;
+      let refreshQueued = false;
+      let isRefreshingToken = false;
       window.isGoogleDriveConnected = false;
 
       const btn = document.getElementById('driveConnectBtn');
       const syncBtn = document.getElementById('syncBadgeBtn');
+
       const updateDriveBtn = (connected, text) => {
         if (!btn) return;
         if (connected) {
@@ -1463,12 +1403,57 @@
         }
       };
 
+      const isBusyUploadingOrSyncing = () => activeUploadsCount > 0 || isDriveSyncing;
+
+      const scheduleSilentRefresh = (expiresInSec = 3500) => {
+        clearTimeout(refreshTimer);
+        const refreshDelayMs = Math.max(60000, (Number(expiresInSec) - 600) * 1000);
+        refreshTimer = setTimeout(() => {
+          triggerSilentRefresh();
+        }, refreshDelayMs);
+      };
+
+      const triggerSilentRefresh = () => {
+        if (isBusyUploadingOrSyncing()) {
+          refreshQueued = true;
+          return;
+        }
+        if (isRefreshingToken) return;
+        if (!tokenClient && !initTokenClient()) {
+          refreshTimer = setTimeout(triggerSilentRefresh, 5000);
+          return;
+        }
+        isRefreshingToken = true;
+        refreshQueued = false;
+        try {
+          tokenClient.requestAccessToken({ prompt: '' });
+        } catch (err) {
+          isRefreshingToken = false;
+          console.error('Silent token refresh failed:', err);
+        }
+      };
+
+      const flushQueuedRefresh = () => {
+        if (refreshQueued && !isBusyUploadingOrSyncing()) {
+          triggerSilentRefresh();
+        }
+      };
+
+      const handleExpiredToken = () => {
+        localStorage.removeItem(DRIVE_TOKEN_KEY);
+        accessToken = '';
+        window.isGoogleDriveConnected = false;
+        updateDriveBtn(false, '☁️ Connect Drive');
+        if (typeof showToast === 'function') showToast('Drive session expired — click Connect Drive to resume.');
+      };
+
       const ensureFolder = async () => {
         if (folderIdCache) return folderIdCache;
         const q = encodeURIComponent(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
         const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
           headers: { Authorization: `Bearer ${accessToken}` }
         });
+        if (res.status === 401) throw new Error('DRIVE_401');
         const data = await res.json();
         if (data.files && data.files.length > 0) {
           folderIdCache = data.files[0].id;
@@ -1485,6 +1470,7 @@
             mimeType: 'application/vnd.google-apps.folder'
           })
         });
+        if (createRes.status === 401) throw new Error('DRIVE_401');
         const created = await createRes.json();
         folderIdCache = created.id || '';
         return folderIdCache;
@@ -1497,6 +1483,7 @@
         const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`, {
           headers: { Authorization: `Bearer ${accessToken}` }
         });
+        if (res.status === 401) throw new Error('DRIVE_401');
         const data = await res.json();
         if (data.files && data.files.length > 0) {
           syncFileIdCache = data.files[0].id;
@@ -1505,7 +1492,6 @@
         return '';
       };
 
-      // Save all posts & channels privately to planner_data.json in your Google Drive
       window.pushDataToGoogleDrive = async (silent = false) => {
         if (!accessToken || isDriveSyncing) return;
         isDriveSyncing = true;
@@ -1541,17 +1527,22 @@
             headers: { Authorization: `Bearer ${accessToken}` },
             body: form
           });
+          if (res.status === 401) throw new Error('DRIVE_401');
           const saved = await res.json();
           if (saved.id) syncFileIdCache = saved.id;
           if (!silent && typeof showToast === 'function') showToast('☁️ Synced to Google Drive!');
         } catch (err) {
-          console.error('Drive JSON push failed:', err);
+          if (err && err.message === 'DRIVE_401') {
+            handleExpiredToken();
+          } else {
+            console.error('Drive JSON push failed:', err);
+          }
         } finally {
           isDriveSyncing = false;
+          flushQueuedRefresh();
         }
       };
 
-      // Load all posts & channels privately from planner_data.json in your Google Drive
       window.pullDataFromGoogleDrive = async () => {
         if (!accessToken) return;
         try {
@@ -1564,11 +1555,7 @@
             headers: { Authorization: `Bearer ${accessToken}` }
           });
           if (res.status === 401) {
-            localStorage.removeItem(DRIVE_TOKEN_KEY);
-            accessToken = '';
-            window.isGoogleDriveConnected = false;
-            updateDriveBtn(false, '☁️ Connect Drive');
-            if (typeof showToast === 'function') showToast('Drive session expired — click Connect Drive again.');
+            handleExpiredToken();
             return;
           }
           if (!res.ok) return;
@@ -1588,11 +1575,14 @@
             }
           }
         } catch (err) {
-          console.error('Drive JSON pull failed:', err);
+          if (err && err.message === 'DRIVE_401') {
+            handleExpiredToken();
+          } else {
+            console.error('Drive JSON pull failed:', err);
+          }
         }
       };
 
-      // Hook saveLocal & saveChannels so every change auto-syncs to Google Drive
       const origSaveLocalForDrive = window.saveLocal;
       window.saveLocal = function (immediate = false) {
         if (typeof origSaveLocalForDrive === 'function') origSaveLocalForDrive(immediate);
@@ -1611,33 +1601,43 @@
 
       window.uploadFileToGoogleDrive = async (file) => {
         if (!accessToken) throw new Error('Google Drive not connected');
-        const folderId = await ensureFolder();
-        const metadata = {
-          name: file.name || `image_${Date.now()}.png`,
-          parents: folderId ? [folderId] : undefined
-        };
-        const form = new FormData();
-        form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-        form.append('file', file);
+        activeUploadsCount++;
+        try {
+          const folderId = await ensureFolder();
+          const metadata = {
+            name: file.name || `image_${Date.now()}.png`,
+            parents: folderId ? [folderId] : undefined
+          };
+          const form = new FormData();
+          form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+          form.append('file', file);
 
-        const uploadRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${accessToken}` },
-          body: form
-        });
-        const uploaded = await uploadRes.json();
-        if (!uploaded.id) throw new Error('Drive upload failed');
+          const uploadRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${accessToken}` },
+            body: form
+          });
+          if (uploadRes.status === 401) throw new Error('DRIVE_401');
+          const uploaded = await uploadRes.json();
+          if (!uploaded.id) throw new Error('Drive upload failed');
 
-        await fetch(`https://www.googleapis.com/drive/v3/files/${uploaded.id}/permissions`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ role: 'reader', type: 'anyone' })
-        });
+          await fetch(`https://www.googleapis.com/drive/v3/files/${uploaded.id}/permissions`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ role: 'reader', type: 'anyone' })
+          });
 
-        return `https://lh3.googleusercontent.com/d/${uploaded.id}`;
+          return `https://lh3.googleusercontent.com/d/${uploaded.id}`;
+        } catch (err) {
+          if (err && err.message === 'DRIVE_401') handleExpiredToken();
+          throw err;
+        } finally {
+          activeUploadsCount = Math.max(0, activeUploadsCount - 1);
+          flushQueuedRefresh();
+        }
       };
 
       const setDriveConnectedUI = () => {
@@ -1660,12 +1660,15 @@
       const loadSavedDriveToken = () => {
         try {
           const raw = localStorage.getItem(DRIVE_TOKEN_KEY);
-          if (!raw) return '';
+          if (!raw) return null;
           const parsed = JSON.parse(raw);
-          if (parsed && parsed.token && parsed.expiresAt > Date.now()) return parsed.token;
+          if (parsed && parsed.token && parsed.expiresAt > Date.now()) {
+            const remainingSec = Math.floor((parsed.expiresAt - Date.now()) / 1000);
+            return { token: parsed.token, remainingSec };
+          }
           localStorage.removeItem(DRIVE_TOKEN_KEY);
         } catch (e) {}
-        return '';
+        return null;
       };
 
       const initTokenClient = () => {
@@ -1674,22 +1677,28 @@
           client_id: GOOGLE_CLIENT_ID,
           scope: DRIVE_SCOPE,
           callback: (resp) => {
+            isRefreshingToken = false;
             if (resp && resp.access_token) {
+              const expiresIn = resp.expires_in || 3500;
               accessToken = resp.access_token;
-              saveDriveToken(resp.access_token, resp.expires_in || 3500);
+              saveDriveToken(resp.access_token, expiresIn);
+              scheduleSilentRefresh(expiresIn);
               setDriveConnectedUI();
-              window.pullDataFromGoogleDrive();
+              window.pushDataToGoogleDrive(true);
             }
+          },
+          error_callback: () => {
+            isRefreshingToken = false;
           }
         });
         return true;
       };
 
-      // Restore Drive connection automatically on page refresh (valid for ~1 hour)
-      const savedToken = loadSavedDriveToken();
-      if (savedToken) {
-        accessToken = savedToken;
+      const saved = loadSavedDriveToken();
+      if (saved) {
+        accessToken = saved.token;
         setDriveConnectedUI();
+        scheduleSilentRefresh(saved.remainingSec);
         window.pullDataFromGoogleDrive();
       }
 
@@ -1705,280 +1714,6 @@
     })();
   </script>
 
-  <!-- Firebase Cloud Live Sync Module -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-    const syncBtn = document.getElementById('syncBadgeBtn');
-    const setBadge = (online, text) => {
-      if (!syncBtn) return;
-      // Keep the green Drive Live Sync badge when Google Drive is connected
-      if (!online && window.isGoogleDriveConnected) return;
-      if (online) {
-        syncBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-emerald-400/50 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 flex items-center gap-1.5 hover:opacity-90 transition';
-        syncBtn.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>${text || 'Cloud Live Sync'}</span>`;
-      } else {
-        syncBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-amber-400/50 bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 flex items-center gap-1.5 hover:opacity-90 transition';
-        syncBtn.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>${text || 'Local Sync Mode'}</span>`;
-      }
-    };
-
-    (async function initCloudSync() {
-      try {
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
-          setBadge(false, 'Local Sync Mode');
-          return;
-        }
-        const firebaseConfig = JSON.parse(__firebase_config);
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-
-        // Rule 3: Auth before any Firestore queries
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-        const user = auth.currentUser;
-        if (!user) {
-          setBadge(false, 'Local Sync Mode');
-          return;
-        }
-
-        // Rule 1: Strict public artifact paths for cross-device sync
-        const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'content_items');
-        const chunkColRef = collection(db, 'artifacts', appId, 'public', 'data', 'content_image_chunks');
-        const CHUNK_SIZE = 600000; // Safe below Firestore's 1MB per-document limit
-        let lastLocalEditAt = 0;
-        let isPushing = false;
-        const latestCloudChunks = new Map(); // itemId -> { imgIdx -> { chunkIdx: str } }
-
-        const pushItemImagesChunked = async (itemId, rawImages) => {
-          if (!Array.isArray(rawImages)) return;
-          let totalAll = 0;
-          rawImages.forEach((u) => { if (typeof u === 'string' && u) totalAll += Math.ceil(u.length / CHUNK_SIZE); });
-          let uploadedAll = 0;
-          const setUploadUI = (text, spinning = true, done = false) => {
-            const box = document.getElementById('edUploadStatus');
-            const txt = document.getElementById('edUploadStatusText');
-            if (!box || !txt) return;
-            box.classList.remove('hidden');
-            txt.textContent = text;
-            const spinner = box.querySelector('span');
-            if (spinner) {
-              spinner.classList.toggle('hidden', !spinning);
-            }
-            if (done) {
-              box.className = 'rounded-lg border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-2 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 flex items-center gap-2';
-              setTimeout(() => box.classList.add('hidden'), 3500);
-            } else {
-              box.className = 'rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/10 px-2.5 py-2 text-[11px] font-bold text-indigo-800 dark:text-indigo-200 flex items-center gap-2';
-            }
-          };
-          for (let imgIdx = 0; imgIdx < rawImages.length; imgIdx++) {
-            const dataUrl = rawImages[imgIdx];
-            if (typeof dataUrl !== 'string' || !dataUrl) continue;
-            const totalChunks = Math.ceil(dataUrl.length / CHUNK_SIZE);
-            for (let cIdx = 0; cIdx < totalChunks; cIdx++) {
-              setBadge(true, `Uploading ${uploadedAll + 1}/${totalAll}...`);
-              setUploadUI(`Uploading photo to cloud (${uploadedAll + 1} / ${totalAll} chunks)...`, true, false);
-              const part = dataUrl.slice(cIdx * CHUNK_SIZE, (cIdx + 1) * CHUNK_SIZE);
-              const chunkId = `${itemId}__img${imgIdx}__c${cIdx}`;
-              await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'content_image_chunks', chunkId), {
-                itemId,
-                imgIdx,
-                cIdx,
-                totalChunks,
-                totalImgs: rawImages.length,
-                data: part,
-                updatedAt: Date.now()
-              });
-              uploadedAll++;
-            }
-          }
-          if (totalAll > 0) {
-            setUploadUI(`☁️ Uploaded & synced to cloud (${totalAll} chunks, 100% quality)!`, false, true);
-            showToast('Image uploaded & synced to cloud!');
-          }
-        };
-
-        // Direct hook so image uploads immediately stream chunks to Firestore
-        window.pushItemImagesToCloudNow = (itemId, rawImages) => {
-          if (!auth.currentUser) return;
-          pushItemImagesChunked(itemId, rawImages).then(() => {
-            setBadge(true, 'Cloud Live Sync');
-          }).catch((err) => {
-            console.error('Direct chunk upload error:', err);
-            setBadge(true, 'Cloud Live Sync');
-          });
-        };
-
-        const assembleImagesForItem = (itemId) => {
-          const imgGroups = latestCloudChunks.get(itemId);
-          if (!imgGroups) return null;
-          const result = [];
-          const sortedImgIndices = Array.from(imgGroups.keys()).sort((a, b) => a - b);
-          for (const imgIdx of sortedImgIndices) {
-            const meta = imgGroups.get(imgIdx);
-            if (!meta || !meta.totalChunks) continue;
-            let full = '';
-            let complete = true;
-            for (let cIdx = 0; cIdx < meta.totalChunks; cIdx++) {
-              if (!meta.parts.has(cIdx)) { complete = false; break; }
-              full += meta.parts.get(cIdx);
-            }
-            if (complete && full) result.push(full);
-          }
-          return result.length > 0 ? result : null;
-        };
-
-        // Helper: re-attach all assembled cloud chunks to matching state.items
-        const applyAllAssembledChunks = () => {
-          let changed = false;
-          latestCloudChunks.forEach((_, itemId) => {
-            const assembled = assembleImagesForItem(itemId);
-            if (!assembled || assembled.length === 0) return;
-            const it = state.items.find((x) => x.id === itemId);
-            if (it) {
-              const cur = Array.isArray(it.rawImages) ? it.rawImages : [];
-              const different = cur.length !== assembled.length || (cur[0] || '').length !== (assembled[0] || '').length;
-              if (different) {
-                it.rawImages = assembled;
-                if (typeof idbUpdateItemImages === 'function') idbUpdateItemImages(itemId, assembled);
-                changed = true;
-              }
-            }
-          });
-          if (changed) {
-            renderAll();
-            if (state.wsActiveId) renderWorkspace();
-          }
-        };
-
-        const pushAllToCloud = async () => {
-          if (isPushing || !auth.currentUser) return;
-          isPushing = true;
-          try {
-            const snapshot = [...state.items];
-            for (const item of snapshot) {
-              if (!item || !item.id) continue;
-              const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'content_items', item.id);
-              const imgs = Array.isArray(item.rawImages) ? item.rawImages : [];
-              const previews = Array.isArray(item.syncPreviews) ? item.syncPreviews : [];
-              // Store metadata + crisp syncPreviews in the SAME main doc (instant on tablet!)
-              const safePreviews = previews.filter((p) => typeof p === 'string' && p.length < 350000);
-              const payload = {
-                ...item,
-                rawImages: [],
-                syncPreviews: safePreviews,
-                imageCount: imgs.length,
-                updatedAt: Date.now()
-              };
-              await setDoc(docRef, payload, { merge: true });
-            }
-            setBadge(true, 'Cloud Live Sync');
-          } catch (err) {
-            console.error('Cloud sync push error:', err);
-          } finally {
-            isPushing = false;
-          }
-        };
-
-        // Wrap global saveLocal so every edit pushes to Firestore
-        const origSaveLocal = window.saveLocal;
-        let cloudTimer = null;
-        window.saveLocal = function (immediate = false) {
-          lastLocalEditAt = Date.now();
-          if (typeof origSaveLocal === 'function') origSaveLocal(immediate);
-          clearTimeout(cloudTimer);
-          if (immediate) pushAllToCloud();
-          else cloudTimer = setTimeout(pushAllToCloud, 600);
-        };
-
-        // Listen for chunked full-quality images from other devices
-        onSnapshot(
-          chunkColRef,
-          (snap) => {
-            snap.forEach((d) => {
-              const ch = d.data();
-              if (!ch || !ch.itemId || typeof ch.data !== 'string') return;
-              if (!latestCloudChunks.has(ch.itemId)) latestCloudChunks.set(ch.itemId, new Map());
-              const imgGroups = latestCloudChunks.get(ch.itemId);
-              if (!imgGroups.has(ch.imgIdx)) imgGroups.set(ch.imgIdx, { totalChunks: ch.totalChunks, parts: new Map() });
-              const meta = imgGroups.get(ch.imgIdx);
-              meta.totalChunks = ch.totalChunks;
-              meta.parts.set(ch.cIdx, ch.data);
-            });
-            applyAllAssembledChunks();
-          },
-          (err) => { console.error('Chunk listener error:', err); }
-        );
-
-        // Listen for real-time metadata updates from other devices
-        onSnapshot(
-          colRef,
-          async (snap) => {
-            setBadge(true, 'Cloud Live Sync');
-            await (window.__idbReady || Promise.resolve({}));
-            const imgMap = await idbLoadAllImages();
-            if (Date.now() - lastLocalEditAt < 1500) return;
-            if (snap.empty) {
-              if (state.items.length > 0) pushAllToCloud();
-              return;
-            }
-            const cloudItems = [];
-            const localById = new Map(state.items.map((i) => [i.id, i]));
-            snap.forEach((d) => {
-              const data = d.data();
-              if (data && data.id) {
-                const local = localById.get(data.id);
-                const idbImgs = imgMap[data.id];
-                const chunkImgs = assembleImagesForItem(data.id);
-                const cloudPreviews = Array.isArray(data.syncPreviews) ? data.syncPreviews : [];
-                // Prefer full-quality local/IndexedDB images; otherwise show instant cloudPreviews on tablet!
-                if (Array.isArray(idbImgs) && idbImgs.length > 0) {
-                  data.rawImages = idbImgs;
-                } else if (chunkImgs && chunkImgs.length > 0) {
-                  data.rawImages = chunkImgs;
-                  if (typeof idbUpdateItemImages === 'function') idbUpdateItemImages(data.id, chunkImgs);
-                } else if (local && Array.isArray(local.rawImages) && local.rawImages.length > 0) {
-                  data.rawImages = local.rawImages;
-                } else if (cloudPreviews.length > 0) {
-                  data.rawImages = cloudPreviews;
-                }
-                cloudItems.push(data);
-              }
-            });
-            cloudItems.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-            state.items = cloudItems;
-            if (typeof origSaveLocal === 'function') origSaveLocal(true);
-            renderAll();
-            applyAllAssembledChunks();
-          },
-          (err) => {
-            console.error('Cloud sync listener error:', err);
-            setBadge(false, 'Local Sync Mode');
-          }
-        );
-
-        // Allow manual force sync when clicking the green badge
-        if (syncBtn) {
-          syncBtn.addEventListener('click', () => {
-            pushAllToCloud();
-            showToast('Cloud Live Sync active — synced!');
-          });
-        }
-      } catch (e) {
-        console.error('Cloud sync init failed:', e);
-        setBadge(false, 'Local Sync Mode');
-      }
-    })();
-  </script>
-  <!-- Footer with Privacy Policy Link -->
   <footer class="max-w-[1600px] mx-auto px-4 py-4 text-center text-[11px] text-slate-500 dark:text-slate-400">
     <a href="./privacy.html" class="hover:underline font-semibold">Privacy Policy</a>
   </footer>
