@@ -1438,13 +1438,18 @@
       const GOOGLE_CLIENT_ID = '188035938403-j70kt0ar2s784k66us26iab2pg0v6e78.apps.googleusercontent.com';
       const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
       const FOLDER_NAME = 'My Content Planner Media';
+      const SYNC_FILE_NAME = 'planner_data.json';
 
       let tokenClient = null;
       let accessToken = '';
       let folderIdCache = '';
+      let syncFileIdCache = '';
+      let driveSyncTimer = null;
+      let isDriveSyncing = false;
       window.isGoogleDriveConnected = false;
 
       const btn = document.getElementById('driveConnectBtn');
+      const syncBtn = document.getElementById('syncBadgeBtn');
       const updateDriveBtn = (connected, text) => {
         if (!btn) return;
         if (connected) {
@@ -1481,6 +1486,117 @@
         const created = await createRes.json();
         folderIdCache = created.id || '';
         return folderIdCache;
+      };
+
+      const findSyncFileId = async () => {
+        if (syncFileIdCache) return syncFileIdCache;
+        const folderId = await ensureFolder();
+        const q = encodeURIComponent(`name='${SYNC_FILE_NAME}' and '${folderId}' in parents and trashed=false`);
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        const data = await res.json();
+        if (data.files && data.files.length > 0) {
+          syncFileIdCache = data.files[0].id;
+          return syncFileIdCache;
+        }
+        return '';
+      };
+
+      // Save all posts & channels privately to planner_data.json in your Google Drive
+      window.pushDataToGoogleDrive = async (silent = false) => {
+        if (!accessToken || isDriveSyncing) return;
+        isDriveSyncing = true;
+        try {
+          const folderId = await ensureFolder();
+          const fileId = await findSyncFileId();
+          const lightItems = state.items.map((it) => {
+            const imgs = Array.isArray(it.rawImages) ? it.rawImages : [];
+            const cloudUrls = imgs.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u));
+            return {
+              ...it,
+              rawImages: cloudUrls.length ? cloudUrls : [],
+              syncPreviews: cloudUrls.length ? cloudUrls : (Array.isArray(it.syncPreviews) ? it.syncPreviews.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)) : [])
+            };
+          });
+          const payload = JSON.stringify({
+            version: 1,
+            updatedAt: Date.now(),
+            items: lightItems,
+            channels: state.channels || []
+          });
+          const metadata = fileId
+            ? { name: SYNC_FILE_NAME }
+            : { name: SYNC_FILE_NAME, parents: folderId ? [folderId] : undefined };
+          const form = new FormData();
+          form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+          form.append('file', new Blob([payload], { type: 'application/json' }));
+          const url = fileId
+            ? `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart&fields=id`
+            : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
+          const res = await fetch(url, {
+            method: fileId ? 'PATCH' : 'POST',
+            headers: { Authorization: `Bearer ${accessToken}` },
+            body: form
+          });
+          const saved = await res.json();
+          if (saved.id) syncFileIdCache = saved.id;
+          if (!silent && typeof showToast === 'function') showToast('☁️ Synced to Google Drive!');
+        } catch (err) {
+          console.error('Drive JSON push failed:', err);
+        } finally {
+          isDriveSyncing = false;
+        }
+      };
+
+      // Load all posts & channels privately from planner_data.json in your Google Drive
+      window.pullDataFromGoogleDrive = async () => {
+        if (!accessToken) return;
+        try {
+          const fileId = await findSyncFileId();
+          if (!fileId) {
+            await window.pushDataToGoogleDrive(true);
+            return;
+          }
+          const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+            headers: { Authorization: `Bearer ${accessToken}` }
+          });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data && Array.isArray(data.items)) {
+            if (data.items.length === 0 && state.items.length > 0) {
+              await window.pushDataToGoogleDrive(true);
+            } else {
+              state.items = data.items;
+              if (Array.isArray(data.channels)) {
+                state.channels = data.channels;
+                if (typeof saveChannels === 'function') saveChannels();
+              }
+              if (typeof origSaveLocalForDrive === 'function') origSaveLocalForDrive(true);
+              if (typeof renderAll === 'function') renderAll();
+              if (typeof showToast === 'function') showToast('☁️ Loaded your data from Google Drive!');
+            }
+          }
+        } catch (err) {
+          console.error('Drive JSON pull failed:', err);
+        }
+      };
+
+      // Hook saveLocal & saveChannels so every change auto-syncs to Google Drive
+      const origSaveLocalForDrive = window.saveLocal;
+      window.saveLocal = function (immediate = false) {
+        if (typeof origSaveLocalForDrive === 'function') origSaveLocalForDrive(immediate);
+        if (!window.isGoogleDriveConnected) return;
+        clearTimeout(driveSyncTimer);
+        if (immediate) window.pushDataToGoogleDrive(true);
+        else driveSyncTimer = setTimeout(() => window.pushDataToGoogleDrive(true), 800);
+      };
+      const origSaveChannelsForDrive = window.saveChannels;
+      window.saveChannels = function () {
+        if (typeof origSaveChannelsForDrive === 'function') origSaveChannelsForDrive();
+        if (!window.isGoogleDriveConnected) return;
+        clearTimeout(driveSyncTimer);
+        driveSyncTimer = setTimeout(() => window.pushDataToGoogleDrive(true), 800);
       };
 
       window.uploadFileToGoogleDrive = async (file) => {
@@ -1526,7 +1642,12 @@
               accessToken = resp.access_token;
               window.isGoogleDriveConnected = true;
               updateDriveBtn(true, 'Drive Connected');
-              if (typeof showToast === 'function') showToast('☁️ Google Drive connected!');
+              if (syncBtn) {
+                syncBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-emerald-400/50 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 flex items-center gap-1.5 hover:opacity-90 transition';
+                syncBtn.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Drive Live Sync</span>`;
+                syncBtn.onclick = () => window.pullDataFromGoogleDrive();
+              }
+              window.pullDataFromGoogleDrive();
             }
           }
         });
