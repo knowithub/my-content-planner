@@ -1,0 +1,1821 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Content Planner</title>
+  <meta property="og:title" content="My Content Planner" />
+  <meta property="og:description" content="Content planning dashboard with Idea, Script, Ready, Scheduled, and Published workflow, Analytics, and Quick Bot." />
+  <!-- Custom MC Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%239333ea'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Inter,Arial,sans-serif' font-weight='900' font-size='26'%3EMC%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <!-- Google Identity Services (GIS) for 1-Click Google Drive OAuth -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(100,116,139,0.35); border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(100,116,139,0.6); }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-[#090d1a] dark:text-slate-100 min-h-screen transition-colors">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0f1628]/95 backdrop-blur px-3 sm:px-5 py-2.5">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 text-white flex items-center justify-center font-black text-sm shadow">MC</div>
+        <div>
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">My Content Planner</h1>
+          <p class="text-[11px] font-medium text-slate-600 dark:text-slate-400">Idea → Script → Ready → Scheduled → Published</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button id="driveConnectBtn" title="Connect Google Drive for 1-click full-quality image sync" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-blue-400/50 bg-blue-50 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300 flex items-center gap-1.5 hover:opacity-90 transition">
+          <span>☁️ Connect Drive</span>
+        </button>
+        <button id="syncBadgeBtn" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-amber-400/50 bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 flex items-center gap-1.5 hover:opacity-90 transition">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span>Local Sync Mode</span>
+        </button>
+        <button id="themeToggleBtn" title="Toggle Light/Dark Theme" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700">
+          🌙 Dark
+        </button>
+        <button id="exportBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700">
+          Export
+        </button>
+        <label class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer">
+          Import
+          <input id="importInput" type="file" accept=".json" class="hidden" />
+        </label>
+        <button id="addContentBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">
+          + Add Content
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-[1600px] mx-auto px-3 sm:px-5 py-4 space-y-4">
+    <!-- Nav Tabs + Search -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="inline-flex rounded-xl bg-white dark:bg-[#0f1628] border border-slate-200 dark:border-slate-800 p-1 gap-1 shadow-sm items-center">
+        <div class="relative inline-flex items-center">
+          <button data-nav-view="board" class="nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">📋 Status Board</button>
+          <select id="boardPlatformFilter" title="Filter Status Board by Platform" class="ml-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 outline-none cursor-pointer">
+            <option value="ALL">All</option>
+            <option value="Facebook">Facebook</option>
+            <option value="Instagram">Instagram</option>
+            <option value="YouTube Shorts">YT Shorts</option>
+          </select>
+        </div>
+        <button data-nav-view="analytics" class="nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition">📊 Analytics</button>
+        <button data-nav-view="channels" class="nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition">📺 Channels</button>
+        <button data-nav-view="bin" class="nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition">🗑️ Bin</button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 flex-1 justify-end max-w-md">
+        <input id="searchInput" type="text" placeholder="Search title, text, or format..." class="w-full sm:w-64 px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-[#0f1628] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-indigo-500" />
+      </div>
+    </div>
+
+    <!-- Views -->
+    <section id="boardView"></section>
+    <section id="analyticsView" class="hidden"></section>
+    <section id="channelsView" class="hidden"></section>
+    <section id="binView" class="hidden"></section>
+  </main>
+
+  <!-- Workspace Modal (Idea / Script / Ready / Scheduled / Published) -->
+  <div id="workspaceModal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="w-full max-w-5xl max-h-[92vh] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f1628] shadow-2xl flex flex-col overflow-hidden">
+      <div id="wsHeader" class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900/60"></div>
+      <div id="wsBody" class="p-4 overflow-y-auto custom-scroll flex-1"></div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox -->
+  <div id="lightboxModal" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+    <div class="absolute top-4 right-4 flex items-center gap-2">
+      <button id="lightboxDownloadBtn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow">⬇ Save Original</button>
+      <button id="lightboxClose" class="px-3 py-1.5 rounded-lg bg-white/15 text-white text-sm font-bold hover:bg-white/25">✕ Close</button>
+    </div>
+    <img id="lightboxImg" src="" alt="Preview" class="max-w-full max-h-[90vh] rounded-xl shadow-2xl object-contain" />
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-xs font-bold shadow-xl"></div>
+
+  <script>
+    const STORAGE_KEY = 'mc_content_planner_v2';
+    const CHANNELS_STORAGE_KEY = 'mc_content_planner_channels_v1';
+    const CHANNEL_ICONS = [
+      { id: 'youtube', label: '▶️ YouTube', icon: '▶️', color: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-500/20 dark:text-red-300 dark:border-red-500/30' },
+      { id: 'instagram', label: '📸 Instagram', icon: '📸', color: 'bg-pink-100 text-pink-700 border-pink-200 dark:bg-pink-500/20 dark:text-pink-300 dark:border-pink-500/30' },
+      { id: 'threads', label: '🧵 Threads', icon: '🧵', color: 'bg-slate-200 text-slate-800 border-slate-300 dark:bg-slate-700/60 dark:text-slate-200 dark:border-slate-600' },
+      { id: 'facebook', label: '📘 Facebook', icon: '📘', color: 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-500/20 dark:text-blue-300 dark:border-blue-500/30' },
+      { id: 'x', label: '𝕏 X (Twitter)', icon: '𝕏', color: 'bg-zinc-200 text-zinc-900 border-zinc-300 dark:bg-zinc-700/70 dark:text-zinc-100 dark:border-zinc-600' },
+      { id: 'reddit', label: '👽 Reddit', icon: '👽', color: 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-500/20 dark:text-orange-300 dark:border-orange-500/30' },
+      { id: 'telegram', label: '✈️ Telegram', icon: '✈️', color: 'bg-sky-100 text-sky-700 border-sky-200 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-500/30' },
+      { id: 'whatsapp', label: '💬 WhatsApp', icon: '💬', color: 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30' },
+      { id: 'browser', label: '🌐 Browser / Website', icon: '🌐', color: 'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-500/20 dark:text-indigo-300 dark:border-indigo-500/30' },
+      { id: 'news', label: '📰 News Portal', icon: '📰', color: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30' },
+      { id: 'other', label: '🔗 Other Link', icon: '🔗', color: 'bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-500/20 dark:text-purple-300 dark:border-purple-500/30' }
+    ];
+    const STAGES = [
+      { id: 'Idea', label: 'Idea', color: '#f59e0b', dot: 'bg-amber-500' },
+      { id: 'Script', label: 'Script', color: '#0ea5e9', dot: 'bg-sky-500' },
+      { id: 'Ready', label: 'Ready', color: '#10b981', dot: 'bg-emerald-500' },
+      { id: 'Scheduled', label: 'Scheduled', color: '#a855f7', dot: 'bg-purple-500' },
+      { id: 'Published', label: 'Published', color: '#6366f1', dot: 'bg-indigo-500' }
+    ];
+    const FORMATS = ['Sentimental News', 'Breaking News', 'Explainer', 'Tech / AI', 'Lifestyle', 'Entertainment', 'Sports', 'Local Kerala'];
+    const PLATFORMS = ['Facebook', 'Instagram', 'Threads', 'YouTube Shorts', 'X (Yet to start)'];
+    const PERF_LEVELS = [
+      { id: 'top', label: '🏆 Top', cls: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30' },
+      { id: 'high', label: '🟢 High', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30' },
+      { id: 'medium', label: '🟡 Med', cls: 'bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-500/30' },
+      { id: 'low', label: '🔴 Low', cls: 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/30' }
+    ];
+    const EMOJIS = ['🔥', '😱', '🇮🇳', '💔', '😢', '🚨', '✅', '📌', '🎬', '🙏', '❤️', '💡', '👇', '⚠️', '😂'];
+
+    const state = {
+      items: [],
+      channels: [],
+      channelFilterIcon: 'ALL',
+      channelEditingId: null,
+      view: 'board',
+      boardPlatform: 'ALL',
+      search: '',
+      analyticsPeriod: 'day',
+      analyticsFrom: '',
+      analyticsTo: '',
+      analyticsPerf: 'ALL',
+      analyticsFormat: 'ALL',
+      analyticsType: 'ALL',
+      analyticsSelectedDate: null,
+      wsStage: null,
+      wsActiveId: null,
+      wsEditPublished: false
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeStatus(st) {
+      const m = STAGES.find((s) => s.id.toLowerCase() === String(st || '').toLowerCase());
+      return m ? m.id : 'Idea';
+    }
+
+    function getStageMeta(id) {
+      return STAGES.find((s) => s.id === id) || STAGES[0];
+    }
+
+    function getPerfBadge(perfId) {
+      const p = PERF_LEVELS.find((x) => x.id === perfId);
+      if (!p) return '';
+      return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${p.cls}">${p.label}</span>`;
+    }
+
+    function getTypeBadge(t) {
+      const map = { Post: '📝 Post', Reel: '🎬 Reel', Story: '📸 Story' };
+      return map[t] || '📝 Post';
+    }
+
+    function formatDateWithDay(dateStr) {
+      if (!dateStr) return 'No date';
+      const d = new Date(dateStr + 'T00:00:00');
+      if (isNaN(d)) return dateStr;
+      return `${d.toLocaleDateString('en-US', { weekday: 'long' })}, ${dateStr}`;
+    }
+
+    function formatPublishedDateTime(it) {
+      const datePart = formatDateWithDay(it.date);
+      let timePart = '';
+      if (it.time) {
+        const [hh, mm] = it.time.split(':');
+        const dt = new Date();
+        dt.setHours(Number(hh || 0), Number(mm || 0), 0, 0);
+        if (!isNaN(dt)) timePart = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      } else {
+        const src = it.publishedAt || it.reminderAt || it.createdAt;
+        if (src) {
+          const dt = new Date(src);
+          if (!isNaN(dt)) timePart = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+      }
+      return timePart ? `${datePart} • ${timePart}` : datePart;
+    }
+
+    function showToast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => t.classList.add('hidden'), 2000);
+    }
+
+    let saveTimer = null;
+
+    // IndexedDB store for unlimited, 100% original-quality images
+    const IDB_NAME = 'mc_content_planner_media';
+    const IDB_STORE = 'images';
+    function openMediaDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function idbSaveAllImages(items) {
+      try {
+        const db = await openMediaDB();
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        const store = tx.objectStore(IDB_STORE);
+        items.forEach((it) => {
+          if (it && it.id && Array.isArray(it.rawImages) && it.rawImages.length > 0) {
+            store.put(it.rawImages, it.id);
+          }
+        });
+      } catch (e) {}
+    }
+    function idbUpdateItemImages(itemId, rawImages) {
+      return openMediaDB().then((db) => new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          const store = tx.objectStore(IDB_STORE);
+          if (Array.isArray(rawImages) && rawImages.length > 0) store.put(rawImages, itemId);
+          else store.delete(itemId);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (e) { resolve(false); }
+      })).catch(() => false);
+    }
+    async function idbLoadAllImages() {
+      try {
+        const db = await openMediaDB();
+        return await new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const store = tx.objectStore(IDB_STORE);
+          const map = {};
+          const req = store.openCursor();
+          req.onsuccess = (e) => {
+            const cursor = e.target.result;
+            if (cursor) {
+              map[cursor.key] = cursor.value;
+              cursor.continue();
+            } else {
+              resolve(map);
+            }
+          };
+          req.onerror = () => resolve({});
+        });
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveLocal(immediate = false) {
+      const write = () => {
+        // 1. Persist 100% full-quality images to IndexedDB (no 5MB limit)
+        idbSaveAllImages(state.items);
+        // 2. Persist all metadata & edits to localStorage without overflowing quota
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+        } catch (e) {
+          // If rawImages push localStorage over 5MB, save metadata cleanly while IndexedDB keeps the images
+          try {
+            const light = state.items.map((it) => ({ ...it, rawImages: [] }));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(light));
+          } catch (e2) {}
+        }
+      };
+      if (immediate) { clearTimeout(saveTimer); write(); }
+      else { clearTimeout(saveTimer); saveTimer = setTimeout(write, 250); }
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) state.items = parsed;
+        }
+      } catch (e) {}
+      try {
+        const rawCh = localStorage.getItem(CHANNELS_STORAGE_KEY);
+        if (rawCh) {
+          const parsedCh = JSON.parse(rawCh);
+          if (Array.isArray(parsedCh)) state.channels = parsedCh;
+        }
+      } catch (e) {}
+    }
+
+    function saveChannels() {
+      try {
+        localStorage.setItem(CHANNELS_STORAGE_KEY, JSON.stringify(state.channels));
+      } catch (e) {}
+    }
+
+    function normalizeChannelUrl(url) {
+      const u = String(url || '').trim();
+      if (!u) return '';
+      if (/^https?:\/\//i.test(u)) return u;
+      return 'https://' + u;
+    }
+
+    function getChannelIconMeta(iconId) {
+      return CHANNEL_ICONS.find((x) => x.id === iconId) || CHANNEL_ICONS[CHANNEL_ICONS.length - 1];
+    }
+
+    function getFilteredItems() {
+      const q = (state.search || '').trim().toLowerCase();
+      return state.items.filter((it) => {
+        if (it.deletedAt) return false;
+        if (state.view === 'board' && state.boardPlatform !== 'ALL') {
+          if (!(it.platforms || []).includes(state.boardPlatform)) return false;
+        }
+        if (!q) return true;
+        return (it.title || '').toLowerCase().includes(q)
+          || (it.roughText || '').toLowerCase().includes(q)
+          || (it.format || '').toLowerCase().includes(q);
+      });
+    }
+
+    // Create a crisp, lightweight preview (< 200 KB) so every device syncs instantly
+    function createSyncPreview(dataUrl, maxDim = 1280, quality = 0.8) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          try {
+            const out = canvas.toDataURL('image/jpeg', quality);
+            resolve(out);
+          } catch (e) {
+            resolve(dataUrl);
+          }
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
+    function createItem(status = 'Idea', title = '') {
+      const now = new Date().toISOString();
+      const nowTime = new Date().toTimeString().slice(0, 5);
+      const it = {
+        id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        title,
+        status: normalizeStatus(status),
+        format: FORMATS[0],
+        contentType: 'Post',
+        platforms: ['Facebook', 'Instagram'],
+        postStoryOnBoth: false,
+        date: now.slice(0, 10),
+        time: nowTime,
+        reminderAt: '',
+        createdAt: now,
+        publishedAt: status === 'Published' ? now : '',
+        sourceLink: '',
+        videoLink: '',
+        roughText: '',
+        thumbnailText: '',
+        rawImages: [],
+        syncPreviews: [],
+        flagged: false,
+        starred: false,
+        performance: '',
+        deletedAt: ''
+      };
+      state.items.unshift(it);
+      saveLocal(true);
+      return it;
+    }
+
+    function moveItemToStage(id, targetStage) {
+      const it = state.items.find((x) => x.id === id);
+      if (!it) return;
+      const st = normalizeStatus(targetStage);
+      it.status = st;
+      if (st === 'Published' && !it.publishedAt) {
+        it.publishedAt = new Date().toISOString();
+      }
+      saveLocal(true);
+    }
+
+    function renderCardHtml(it) {
+      if (it.status === 'Published') {
+        const firstImg = (it.rawImages && it.rawImages.length > 0) ? it.rawImages[0] : '';
+        return `
+          <div draggable="true" data-card-id="${it.id}" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192e] hover:border-indigo-500 overflow-hidden cursor-pointer transition shadow-sm">
+            <div class="p-3 space-y-1.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="text-xs font-extrabold leading-snug line-clamp-2 text-slate-900 dark:text-white flex-1">${escapeHtml(it.title || 'Untitled')}</div>
+                <div class="shrink-0">${it.performance ? getPerfBadge(it.performance) : ''}</div>
+              </div>
+              <div class="text-[10px] font-medium text-slate-600 dark:text-slate-400">${formatPublishedDateTime(it)}</div>
+            </div>
+            ${firstImg ? `<img src="${firstImg}" alt="Post preview" class="w-full h-36 object-cover border-t border-slate-100 dark:border-slate-800" />` : ''}
+          </div>
+        `;
+      }
+
+      return `
+        <div draggable="true" data-card-id="${it.id}" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192e] hover:border-indigo-500 p-3 space-y-2 cursor-pointer transition shadow-sm">
+          <div class="flex items-center justify-between gap-1 text-[10px] font-bold">
+            <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${getTypeBadge(it.contentType)}</span>
+            <div class="flex items-center gap-1">
+              ${it.flagged ? '<span title="Flagged">🚩</span>' : ''}
+              ${it.starred ? '<span title="Starred">⭐</span>' : ''}
+            </div>
+          </div>
+          <div class="text-xs font-bold leading-snug text-slate-900 dark:text-white line-clamp-2">${escapeHtml(it.title || 'Untitled')}</div>
+          <div class="flex flex-wrap gap-1">
+            ${(it.platforms || []).slice(0, 3).map((p) => `<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">${escapeHtml(p)}</span>`).join('')}
+          </div>
+          <div class="text-[10px] font-medium text-slate-600 dark:text-slate-400">${formatDateWithDay(it.date)}</div>
+        </div>
+      `;
+    }
+
+    function renderBoardView(filtered) {
+      $('boardView').innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+          ${STAGES.map((st) => {
+            const items = filtered.filter((i) => i.status === st.id);
+            return `
+              <div data-col-stage="${st.id}" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-[#0f1628] flex flex-col max-h-[75vh] shadow-sm">
+                <div class="px-3 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full ${st.dot}"></span>
+                    <span class="text-xs font-extrabold text-slate-900 dark:text-white">${st.label}</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200">${items.length}</span>
+                  </div>
+                  <button data-add-stage="${st.id}" class="px-2 py-0.5 rounded-md text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/15">+ Add</button>
+                </div>
+                <div class="p-2.5 space-y-2 overflow-y-auto custom-scroll flex-1">
+                  ${items.length ? items.map(renderCardHtml).join('') : `<div class="text-center text-[11px] font-medium text-slate-500 dark:text-slate-400 py-8">No items yet</div>`}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      $('boardView').querySelectorAll('[data-add-stage]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const it = createItem(btn.dataset.addStage, '');
+          openWorkspace(it.status, it.id);
+        });
+      });
+
+      $('boardView').querySelectorAll('[data-card-id]').forEach((card) => {
+        card.addEventListener('click', () => {
+          const it = state.items.find((x) => x.id === card.dataset.cardId);
+          if (it) openWorkspace(it.status, it.id);
+        });
+        card.addEventListener('dragstart', (e) => {
+          e.dataTransfer.setData('text/plain', card.dataset.cardId);
+        });
+      });
+
+      $('boardView').querySelectorAll('[data-col-stage]').forEach((col) => {
+        col.addEventListener('dragover', (e) => { e.preventDefault(); col.classList.add('ring-2', 'ring-indigo-500/50'); });
+        col.addEventListener('dragleave', () => col.classList.remove('ring-2', 'ring-indigo-500/50'));
+        col.addEventListener('drop', (e) => {
+          e.preventDefault();
+          col.classList.remove('ring-2', 'ring-indigo-500/50');
+          const id = e.dataTransfer.getData('text/plain');
+          if (id) { moveItemToStage(id, col.dataset.colStage); renderAll(); }
+        });
+      });
+    }
+
+    function openWorkspace(stage, itemId) {
+      state.wsStage = stage;
+      state.wsActiveId = itemId;
+      state.wsEditPublished = false;
+      $('workspaceModal').classList.remove('hidden');
+      renderWorkspace();
+    }
+
+    function closeWorkspace() {
+      $('workspaceModal').classList.add('hidden');
+      state.wsActiveId = null;
+      renderAll();
+    }
+
+    function renderWorkspace() {
+      const item = state.items.find((i) => i.id === state.wsActiveId);
+      if (!item) { closeWorkspace(); return; }
+      const stMeta = getStageMeta(item.status);
+      const stIdx = STAGES.findIndex((s) => s.id === item.status);
+      const prevSt = stIdx > 0 ? STAGES[stIdx - 1] : null;
+      const nextSt = stIdx < STAGES.length - 1 ? STAGES[stIdx + 1] : null;
+
+      $('wsHeader').innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full ${stMeta.dot}"></span>
+          <span class="text-sm font-extrabold text-slate-900 dark:text-white">${stMeta.label} Board</span>
+          ${item.status === 'Published' ? `
+            <button id="wsToggleEditPub" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+              ${state.wsEditPublished ? '👁 Preview Mode' : '✏️ Edit Post'}
+            </button>
+          ` : ''}
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="wsSaveBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">💾 Save</button>
+          <button id="wsBackBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-white">← Back to Board</button>
+        </div>
+      `;
+
+      $('wsSaveBtn').addEventListener('click', () => { saveLocal(true); showToast('Saved!'); });
+      $('wsBackBtn').addEventListener('click', closeWorkspace);
+      $('wsToggleEditPub')?.addEventListener('click', () => { state.wsEditPublished = !state.wsEditPublished; renderWorkspace(); });
+
+      // Facebook-style preview mode for Published items
+      if (item.status === 'Published' && !state.wsEditPublished) {
+        const imgs = item.rawImages || [];
+        $('wsBody').innerHTML = `
+          <div class="max-w-2xl mx-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192e] overflow-hidden shadow-sm">
+            <div class="p-4 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <h3 class="text-base font-extrabold text-slate-900 dark:text-white">${escapeHtml(item.title || 'Untitled Post')}</h3>
+                <div class="text-xs font-medium text-slate-600 dark:text-slate-400 mt-0.5">${formatPublishedDateTime(item)} • ${getTypeBadge(item.contentType)}</div>
+              </div>
+              <div>${item.performance ? getPerfBadge(item.performance) : '<span class="text-xs text-slate-500 font-semibold">Unrated</span>'}</div>
+            </div>
+            ${item.roughText ? `
+              <div class="p-4 text-sm whitespace-pre-wrap text-slate-800 dark:text-slate-100 leading-relaxed">${escapeHtml(item.roughText)}</div>
+            ` : ''}
+            ${imgs.length ? `<div class="border-t border-slate-100 dark:border-slate-800"><img src="${imgs[0]}" class="w-full max-h-[420px] object-contain bg-slate-50 dark:bg-slate-900 cursor-pointer" data-preview-img="${imgs[0]}" /></div>` : ''}
+            <div class="p-3 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-bold text-slate-600 dark:text-slate-400 mr-1">Rate:</span>
+                ${PERF_LEVELS.map((p) => `
+                  <button data-rate-perf="${p.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${item.performance === p.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200'}">${p.label}</button>
+                `).join('')}
+              </div>
+              <div class="flex items-center gap-1.5">
+                ${imgs.length ? `<button id="wsSaveImgBtn" class="px-3 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">⬇ Save Image</button>` : ''}
+                <button id="wsCopyDescBtn" class="px-3 py-1 rounded-lg text-xs font-bold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 text-slate-900 dark:text-white">📋 Copy Text</button>
+              </div>
+            </div>
+          </div>
+          <div class="max-w-2xl mx-auto mt-4 flex items-center justify-between">
+            <button id="wsDeleteBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10">Delete to Bin</button>
+            ${prevSt ? `<button id="wsPrevStage" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white">← Back to ${prevSt.label}</button>` : ''}
+          </div>
+        `;
+        $('wsBody').querySelectorAll('[data-rate-perf]').forEach((b) => {
+          b.addEventListener('click', () => { item.performance = b.dataset.ratePerf; saveLocal(true); renderWorkspace(); });
+        });
+        $('wsBody').querySelectorAll('[data-preview-img]').forEach((im) => {
+          im.addEventListener('click', () => openLightbox(im.dataset.previewImg));
+        });
+        $('wsSaveImgBtn')?.addEventListener('click', () => downloadOriginalImage(imgs[0], item.title));
+        $('wsCopyDescBtn')?.addEventListener('click', () => copyText(item.roughText || item.title || ''));
+        $('wsDeleteBtn')?.addEventListener('click', () => { item.deletedAt = new Date().toISOString(); saveLocal(true); closeWorkspace(); });
+        $('wsPrevStage')?.addEventListener('click', () => { moveItemToStage(item.id, prevSt.id); renderWorkspace(); });
+        return;
+      }
+
+      // Standard Editor Form
+      const thumbLines = Math.min(10, Math.max(1, (item.thumbnailText || '').split('\n').length));
+      $('wsBody').innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="lg:col-span-2 space-y-3.5">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">Title (Malayalam / English)</label>
+              <input id="edTitle" type="text" value="${escapeHtml(item.title)}" placeholder="Enter content title..." class="w-full px-3 py-2 rounded-xl text-sm font-bold text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none focus:border-indigo-500" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">
+                ${item.status === 'Published' ? 'Published Date & Time' : item.status === 'Scheduled' ? 'Scheduled Date & Time' : 'Target to Post (Date & Time)'}
+              </label>
+              <div class="grid grid-cols-2 gap-2">
+                <input id="edDate" type="date" value="${escapeHtml(item.date)}" class="w-full px-2.5 py-1.5 rounded-lg text-xs text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                <input id="edTime" type="time" value="${escapeHtml(item.time || '')}" class="w-full px-2.5 py-1.5 rounded-lg text-xs text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">Rough Text News / Description</label>
+                <button id="edCopyDescBtn" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100">📋 Copy</button>
+              </div>
+              <div class="flex flex-wrap gap-1 mb-1.5">
+                ${EMOJIS.map((em) => `<button type="button" data-emoji="${em}" class="px-2 py-1 rounded-lg text-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">${em}</button>`).join('')}
+              </div>
+              <textarea id="edRoughText" rows="5" placeholder="Paste rough news text, Malayalam script, hashtags..." class="w-full px-3 py-2 rounded-xl text-sm text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none focus:border-indigo-500">${escapeHtml(item.roughText)}</textarea>
+            </div>
+
+            ${item.status === 'Script' ? `
+              <div class="rounded-xl border border-sky-300 dark:border-sky-500/40 bg-sky-50/70 dark:bg-sky-500/10 p-3">
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-[11px] font-bold uppercase text-sky-800 dark:text-sky-300">🖼️ Thumbnail Text (Max 10 lines)</label>
+                  <span id="edThumbLineCount" class="text-[11px] font-bold text-sky-700 dark:text-sky-300">${thumbLines} / 10 lines</span>
+                </div>
+                <textarea id="edThumbnailText" rows="${thumbLines}" placeholder="Type thumbnail text (resizes when you press Enter)..." class="w-full px-3 py-2 rounded-lg text-sm font-semibold text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-sky-300 dark:border-sky-700 outline-none resize-none">${escapeHtml(item.thumbnailText || '')}</textarea>
+              </div>
+            ` : ''}
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">🎬 Video / Reel Link</label>
+              <input id="edVideoLink" type="url" value="${escapeHtml(item.videoLink)}" placeholder="https://..." class="w-full px-3 py-2 rounded-xl text-xs text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none focus:border-indigo-500" />
+            </div>
+
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">🖼️ Raw Images / Screenshots</span>
+                <label class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">
+                  + Upload Image
+                  <input id="edRawUpload" type="file" accept="image/*" multiple class="hidden" />
+                </label>
+              </div>
+              <div id="edUploadStatus" class="hidden rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/10 px-2.5 py-2 text-[11px] font-bold text-indigo-800 dark:text-indigo-200 flex items-center gap-2">
+                <span class="inline-block w-3.5 h-3.5 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin shrink-0"></span>
+                <span id="edUploadStatusText">Reading image...</span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${(item.rawImages || []).map((img, idx) => `
+                  <div class="relative group w-24 h-24 rounded-lg overflow-hidden border border-slate-300 dark:border-slate-700">
+                    <img src="${img}" data-preview-img="${img}" class="w-full h-full object-cover cursor-pointer" />
+                    <button data-save-img="${idx}" title="Save original image" class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-emerald-600/90 hover:bg-emerald-600 text-white text-[10px] font-bold">⬇</button>
+                    <button data-del-img="${idx}" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white text-[11px] font-bold flex items-center justify-center">×</button>
+                  </div>
+                `).join('') || `<span class="text-xs text-slate-500 dark:text-slate-400">No images uploaded yet.</span>`}
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-3.5 h-fit">
+            <div class="flex gap-2">
+              <button id="edFlagBtn" class="flex-1 py-1.5 rounded-lg text-xs font-bold border ${item.flagged ? 'bg-rose-100 border-rose-400 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200'}">🚩 Flag</button>
+              <button id="edStarBtn" class="flex-1 py-1.5 rounded-lg text-xs font-bold border ${item.starred ? 'bg-amber-100 border-amber-400 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200'}">⭐ Star</button>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">Platforms</label>
+              <div class="space-y-1.5">
+                ${PLATFORMS.map((p) => `
+                  <label class="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
+                    <input type="checkbox" data-plat="${p}" ${(item.platforms || []).includes(p) ? 'checked' : ''} class="rounded text-indigo-600" />
+                    <span>${p}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">Content Type</label>
+              <select id="edType" class="w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                <option value="Post" ${item.contentType === 'Post' ? 'selected' : ''}>📝 Post</option>
+                <option value="Reel" ${item.contentType === 'Reel' ? 'selected' : ''}>🎬 Reel</option>
+                <option value="Story" ${item.contentType === 'Story' ? 'selected' : ''}>📸 Story</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">Stage / Board</label>
+              <select id="edStage" class="w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                ${STAGES.map((s) => `<option value="${s.id}" ${item.status === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">Format / Beat</label>
+              <select id="edFormat" class="w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                ${FORMATS.map((f) => `<option value="${f}" ${item.format === f ? 'selected' : ''}>${f}</option>`).join('')}
+              </select>
+            </div>
+
+            ${item.status === 'Published' ? `
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">Performance</label>
+                <select id="edPerf" class="w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                  <option value="">Unrated</option>
+                  ${PERF_LEVELS.map((p) => `<option value="${p.id}" ${item.performance === p.id ? 'selected' : ''}>${p.label}</option>`).join('')}
+                </select>
+              </div>
+            ` : ''}
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">Publish Date</label>
+              <input id="edDate" type="date" value="${escapeHtml(item.date)}" class="w-full px-2.5 py-1.5 rounded-lg text-xs text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+            </div>
+
+            <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-2">
+              <div class="flex gap-2">
+                ${prevSt ? `<button id="wsPrevStage" class="flex-1 px-2 py-1.5 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white">← ${prevSt.label}</button>` : ''}
+                ${nextSt ? `<button id="wsNextStage" class="flex-1 px-2 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white">${nextSt.label} →</button>` : ''}
+              </div>
+              <button id="wsDeleteBtn" class="w-full py-1.5 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10">Delete to Bin</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Bind editor listeners
+      $('edTitle').addEventListener('input', (e) => { item.title = e.target.value; saveLocal(); });
+      $('edLink')?.addEventListener('input', (e) => {
+        item.sourceLink = e.target.value.trim();
+        const a = $('edOpenLink');
+        if (a) {
+          a.href = item.sourceLink || '#';
+          a.classList.toggle('opacity-40', !item.sourceLink);
+          a.classList.toggle('pointer-events-none', !item.sourceLink);
+        }
+        saveLocal();
+      });
+      $('edRoughText').addEventListener('input', (e) => { item.roughText = e.target.value; saveLocal(); });
+      $('edCopyDescBtn').addEventListener('click', () => copyText(item.roughText || ''));
+      $('wsBody').querySelectorAll('[data-emoji]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const ta = $('edRoughText');
+          ta.value += b.dataset.emoji;
+          item.roughText = ta.value;
+          saveLocal();
+          ta.focus();
+        });
+      });
+
+      const edThumb = $('edThumbnailText');
+      if (edThumb) {
+        const updateRows = () => {
+          const lines = edThumb.value.split('\n');
+          if (lines.length > 10) edThumb.value = lines.slice(0, 10).join('\n');
+          const c = Math.min(10, Math.max(1, edThumb.value.split('\n').length));
+          edThumb.rows = c;
+          $('edThumbLineCount').textContent = `${c} / 10 lines`;
+        };
+        edThumb.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && edThumb.value.split('\n').length >= 10) e.preventDefault();
+        });
+        edThumb.addEventListener('input', () => { updateRows(); item.thumbnailText = edThumb.value; saveLocal(); });
+      }
+
+      $('edVideoLink').addEventListener('input', (e) => { item.videoLink = e.target.value.trim(); saveLocal(); });
+      $('edFlagBtn').addEventListener('click', () => { item.flagged = !item.flagged; saveLocal(true); renderWorkspace(); });
+      $('edStarBtn').addEventListener('click', () => { item.starred = !item.starred; saveLocal(true); renderWorkspace(); });
+      $('edType').addEventListener('change', (e) => { item.contentType = e.target.value; saveLocal(true); });
+      $('edFormat').addEventListener('change', (e) => { item.format = e.target.value; saveLocal(true); });
+      $('edDate').addEventListener('change', (e) => { item.date = e.target.value; saveLocal(true); });
+      $('edTime').addEventListener('change', (e) => { item.time = e.target.value; saveLocal(true); });
+      $('edStage').addEventListener('change', (e) => { moveItemToStage(item.id, e.target.value); renderWorkspace(); });
+      $('edPerf')?.addEventListener('change', (e) => { item.performance = e.target.value; saveLocal(true); });
+
+      $('wsBody').querySelectorAll('[data-plat]').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          const set = new Set(item.platforms || []);
+          if (cb.checked) set.add(cb.dataset.plat); else set.delete(cb.dataset.plat);
+          item.platforms = Array.from(set);
+          saveLocal(true);
+        });
+      });
+
+      $('edRawUpload').addEventListener('change', (e) => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        const statusBox = $('edUploadStatus');
+        const statusText = $('edUploadStatusText');
+        if (statusBox) statusBox.classList.remove('hidden');
+        if (statusText) statusText.textContent = `Processing ${files.length} image(s)...`;
+        let done = 0;
+        files.forEach((f) => {
+          const reader = new FileReader();
+          reader.onload = async () => {
+            if (!item.rawImages) item.rawImages = [];
+            if (!item.syncPreviews) item.syncPreviews = [];
+            const originalUrl = reader.result;
+            let driveDirectUrl = '';
+            // If Google Drive is connected, upload 100% original image directly to Drive
+            if (typeof window.uploadFileToGoogleDrive === 'function' && window.isGoogleDriveConnected) {
+              try {
+                if (statusText) statusText.textContent = `Uploading "${f.name}" to Google Drive...`;
+                driveDirectUrl = await window.uploadFileToGoogleDrive(f);
+              } catch (driveErr) {
+                console.error('Google Drive upload failed, using local fallback:', driveErr);
+              }
+            }
+            if (driveDirectUrl) {
+              item.rawImages.push(driveDirectUrl);
+              item.syncPreviews.push(driveDirectUrl);
+            } else {
+              item.rawImages.push(originalUrl);
+              const previewUrl = await createSyncPreview(originalUrl, 1280, 0.8);
+              item.syncPreviews.push(previewUrl);
+            }
+            await idbUpdateItemImages(item.id, item.rawImages);
+            done++;
+            if (done === files.length) {
+              saveLocal(true);
+              showToast(driveDirectUrl ? '☁️ Uploaded to Google Drive & synced!' : 'Image uploaded & synced to tablet!');
+              renderWorkspace();
+            }
+          };
+          reader.readAsDataURL(f);
+        });
+      });
+
+      $('wsBody').querySelectorAll('[data-del-img]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const idx = Number(btn.dataset.delImg);
+          item.rawImages.splice(idx, 1);
+          if (Array.isArray(item.syncPreviews)) item.syncPreviews.splice(idx, 1);
+          await idbUpdateItemImages(item.id, item.rawImages);
+          saveLocal(true);
+          renderWorkspace();
+        });
+      });
+
+      $('wsBody').querySelectorAll('[data-save-img]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          downloadOriginalImage(item.rawImages[Number(btn.dataset.saveImg)], item.title);
+        });
+      });
+
+      $('wsBody').querySelectorAll('[data-preview-img]').forEach((im) => {
+        im.addEventListener('click', () => openLightbox(im.dataset.previewImg));
+      });
+
+      $('wsPrevStage')?.addEventListener('click', () => { moveItemToStage(item.id, prevSt.id); renderWorkspace(); });
+      $('wsNextStage')?.addEventListener('click', () => { moveItemToStage(item.id, nextSt.id); renderWorkspace(); });
+      $('wsDeleteBtn')?.addEventListener('click', () => { item.deletedAt = new Date().toISOString(); saveLocal(true); closeWorkspace(); });
+    }
+
+    function downloadOriginalImage(dataUrl, baseName) {
+      if (!dataUrl) return;
+      const mimeMatch = dataUrl.match(/^data:image\/([a-zA-Z0-9+]+);/);
+      let ext = mimeMatch ? mimeMatch[1].toLowerCase() : 'png';
+      if (ext === 'jpeg') ext = 'jpg';
+      const safeName = String(baseName || 'image').trim().replace(/[^a-zA-Z0-9_\- ]+/g, '').replace(/\s+/g, '_').slice(0, 40) || 'image';
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `${safeName}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('Saved original image (100% quality)!');
+    }
+
+    function openLightbox(src) {
+      $('lightboxImg').src = src;
+      $('lightboxImg').dataset.src = src;
+      $('lightboxModal').classList.remove('hidden');
+    }
+
+    function copyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Copied!'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function getPeriodKeyAndLabel(dateStr, period) {
+      if (!dateStr) return { key: '0000', label: 'No Date' };
+      if (period === 'day') return { key: dateStr, label: formatDateWithDay(dateStr) };
+      if (period === 'month') return { key: dateStr.slice(0, 7), label: dateStr.slice(0, 7) };
+      if (period === 'year') return { key: dateStr.slice(0, 4), label: dateStr.slice(0, 4) };
+      const d = new Date(dateStr + 'T00:00:00');
+      const start = new Date(d);
+      start.setDate(d.getDate() - d.getDay());
+      const key = start.toISOString().slice(0, 10);
+      return { key, label: `Week of ${key}` };
+    }
+
+    function renderAnalyticsView(filtered) {
+      const nowStr = new Date().toLocaleString([], { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      const anItems = filtered.filter((it) => {
+        if (state.analyticsFrom && (it.date || '') < state.analyticsFrom) return false;
+        if (state.analyticsTo && (it.date || '') > state.analyticsTo) return false;
+        if (state.analyticsFormat !== 'ALL' && it.format !== state.analyticsFormat) return false;
+        if (state.analyticsType === 'YT Shorts') {
+          if (!(it.platforms || []).includes('YouTube Shorts')) return false;
+        } else if (state.analyticsType !== 'ALL' && it.contentType !== state.analyticsType) {
+          return false;
+        }
+        if (state.analyticsPerf === 'unrated') {
+          if (it.performance) return false;
+        } else if (state.analyticsPerf !== 'ALL') {
+          if (it.performance !== state.analyticsPerf) return false;
+        }
+        return true;
+      });
+
+      const publishedOnly = anItems.filter((i) => i.status === 'Published');
+      const perfCounts = {
+        top: publishedOnly.filter((i) => i.performance === 'top').length,
+        high: publishedOnly.filter((i) => i.performance === 'high').length,
+        medium: publishedOnly.filter((i) => i.performance === 'medium').length,
+        low: publishedOnly.filter((i) => i.performance === 'low').length,
+        unrated: publishedOnly.filter((i) => !i.performance).length
+      };
+      const typeCounts = {
+        Post: publishedOnly.filter((i) => i.contentType === 'Post').length,
+        Reel: publishedOnly.filter((i) => i.contentType === 'Reel').length,
+        Story: publishedOnly.filter((i) => i.contentType === 'Story').length,
+        YT: publishedOnly.filter((i) => (i.platforms || []).includes('YouTube Shorts')).length
+      };
+
+      const groups = {};
+      anItems.forEach((it) => {
+        const { key, label } = getPeriodKeyAndLabel(it.date, state.analyticsPeriod);
+        if (!groups[key]) groups[key] = { key, label, Idea: 0, Script: 0, Ready: 0, Scheduled: 0, Published: 0, total: 0 };
+        groups[key][it.status] = (groups[key][it.status] || 0) + 1;
+        groups[key].total += 1;
+      });
+      const rows = Object.values(groups).sort((a, b) => b.key.localeCompare(a.key));
+      const maxTotal = Math.max(1, ...rows.map((r) => r.total));
+      const pubRate = anItems.length ? Math.round((publishedOnly.length / anItems.length) * 100) : 0;
+      const schedCount = anItems.filter((i) => i.status === 'Scheduled').length;
+      const selectedDatePosts = state.analyticsSelectedDate
+        ? anItems.filter((it) => it.status === 'Published' && it.date === state.analyticsSelectedDate)
+        : [];
+
+      $('analyticsView').innerHTML = `
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1628] p-4 space-y-4 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">📊 Content & Performance Analytics</h2>
+              <p class="text-[11px] font-medium text-slate-600 dark:text-slate-400">Updated: ${nowStr}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-900 p-1 gap-1">
+                ${['day','week','month','year'].map((p) => `
+                  <button data-an-period="${p}" class="px-2.5 py-1 rounded-lg text-xs font-bold capitalize transition ${state.analyticsPeriod === p ? 'bg-indigo-600 text-white' : 'text-slate-700 dark:text-slate-400'}">${p}</button>
+                `).join('')}
+              </div>
+              <button id="anBackBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-900 dark:text-white bg-slate-200 hover:bg-slate-300 dark:bg-slate-800">← Back to Board</button>
+            </div>
+          </div>
+
+          <!-- Summary Stats -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
+              <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Total Items</div>
+              <div class="text-lg font-black text-slate-900 dark:text-white">${anItems.length}</div>
+            </div>
+            <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
+              <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Published</div>
+              <div class="text-lg font-black text-emerald-600 dark:text-emerald-400">${publishedOnly.length} (${pubRate}%)</div>
+            </div>
+            <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
+              <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Scheduled</div>
+              <div class="text-lg font-black text-purple-600 dark:text-purple-400">${schedCount}</div>
+            </div>
+            <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
+              <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Top / High</div>
+              <div class="text-lg font-black text-amber-600 dark:text-amber-400">${perfCounts.top + perfCounts.high}</div>
+            </div>
+          </div>
+
+          <!-- Timeline Rows -->
+          <div class="space-y-2">
+            ${rows.map((r) => `
+              <div class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(r.label)}</span>
+                <div class="flex items-center gap-2 flex-1 max-w-xs">
+                  <div class="h-2 flex-1 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                    <div class="h-full bg-indigo-600 rounded-full" style="width: ${Math.round((r.total / maxTotal) * 100)}%"></div>
+                  </div>
+                  <span class="text-[11px] font-bold text-slate-700 dark:text-slate-300">${r.total}</span>
+                </div>
+              </div>
+            `).join('') || '<div class="text-center text-xs text-slate-500 py-6">No matching items.</div>'}
+          </div>
+        </div>
+      `;
+
+      $('anBackBtn').addEventListener('click', () => { state.view = 'board'; renderAll(); });
+      $('analyticsView').querySelectorAll('[data-an-period]').forEach((b) => {
+        b.addEventListener('click', () => { state.analyticsPeriod = b.dataset.anPeriod; renderAnalyticsView(filtered); });
+      });
+    }
+
+    function renderChannelsView() {
+      const q = (state.search || '').trim().toLowerCase();
+      const filteredChannels = state.channels.filter((ch) => {
+        if (state.channelFilterIcon !== 'ALL' && ch.icon !== state.channelFilterIcon) return false;
+        if (!q) return true;
+        return (ch.name || '').toLowerCase().includes(q)
+          || (ch.url || '').toLowerCase().includes(q)
+          || (ch.icon || '').toLowerCase().includes(q);
+      });
+
+      const editing = state.channelEditingId
+        ? state.channels.find((c) => c.id === state.channelEditingId)
+        : null;
+
+      $('channelsView').innerHTML = `
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1628] p-4 space-y-4 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">📺 Saved Channels (${state.channels.length})</h2>
+              <p class="text-[11px] font-medium text-slate-600 dark:text-slate-400">Save YouTube, Instagram, Threads, X, Reddit, Browser & news links for quick 1-click access.</p>
+            </div>
+            <button id="chBackBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-900 dark:text-white bg-slate-200 hover:bg-slate-300 dark:bg-slate-800">← Back to Board</button>
+          </div>
+
+          <!-- Add / Edit Channel Form -->
+          <div class="rounded-xl border ${editing ? 'border-indigo-400 bg-indigo-50/60 dark:bg-indigo-500/10' : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60'} p-3.5 space-y-2.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wide ${editing ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-600 dark:text-slate-400'}">
+              ${editing ? '✏️ Edit Channel' : '➕ Add New Channel'}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <div class="sm:col-span-3">
+                <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">Icon / Platform</label>
+                <select id="chIconInput" class="w-full px-2.5 py-2 rounded-lg text-xs font-bold text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none focus:border-indigo-500">
+                  ${CHANNEL_ICONS.map((ic) => `<option value="${ic.id}" ${(editing ? editing.icon : 'youtube') === ic.id ? 'selected' : ''}>${ic.label}</option>`).join('')}
+                </select>
+              </div>
+              <div class="sm:col-span-4">
+                <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">Channel Name</label>
+                <input id="chNameInput" type="text" value="${escapeHtml(editing ? editing.name : '')}" placeholder="e.g., Asianet News, TechChannel..." class="w-full px-3 py-2 rounded-lg text-xs font-semibold text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none focus:border-indigo-500" />
+              </div>
+              <div class="sm:col-span-5">
+                <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">Channel Link (URL)</label>
+                <input id="chUrlInput" type="url" value="${escapeHtml(editing ? editing.url : '')}" placeholder="https://youtube.com/@..." class="w-full px-3 py-2 rounded-lg text-xs text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none focus:border-indigo-500" />
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <button id="chSaveBtn" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">
+                ${editing ? '💾 Update Channel' : '➕ Add & Save Channel'}
+              </button>
+              ${editing ? `<button id="chCancelEditBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200">Cancel</button>` : ''}
+            </div>
+          </div>
+
+          <!-- Platform Filter Chips -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button data-ch-filter="ALL" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${state.channelFilterIcon === 'ALL' ? 'bg-indigo-600 text-white border-indigo-600' : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}">All (${state.channels.length})</button>
+            ${CHANNEL_ICONS.map((ic) => {
+              const cnt = state.channels.filter((c) => c.icon === ic.id).length;
+              if (cnt === 0 && state.channelFilterIcon !== ic.id) return '';
+              const active = state.channelFilterIcon === ic.id;
+              return `<button data-ch-filter="${ic.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${active ? 'bg-indigo-600 text-white border-indigo-600' : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}">${ic.icon} ${cnt}</button>`;
+            }).join('')}
+          </div>
+
+          <!-- Channels Grid (supports 30+ cleanly) -->
+          ${filteredChannels.length ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+              ${filteredChannels.map((ch) => {
+                const meta = getChannelIconMeta(ch.icon);
+                const href = normalizeChannelUrl(ch.url);
+                return `
+                  <div class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192e] hover:border-indigo-500 p-2.5 flex items-center justify-between gap-2 transition shadow-sm">
+                    <a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2.5 min-w-0 flex-1">
+                      <span class="w-9 h-9 rounded-xl border flex items-center justify-center text-base shrink-0 ${meta.color}">${meta.icon}</span>
+                      <div class="min-w-0 flex-1">
+                        <div class="text-xs font-extrabold text-slate-900 dark:text-white truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400">${escapeHtml(ch.name)}</div>
+                        <div class="text-[10px] font-medium text-slate-500 dark:text-slate-400 truncate">${escapeHtml(ch.url)}</div>
+                      </div>
+                    </a>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button data-ch-edit="${ch.id}" title="Edit channel" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-indigo-100 dark:bg-slate-800 dark:hover:bg-indigo-500/20 text-slate-700 dark:text-slate-200">✏️</button>
+                      <button data-ch-del="${ch.id}" title="Delete channel" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-rose-100 dark:bg-slate-800 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400">🗑️</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <div class="text-center py-10 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-500 dark:text-slate-400">
+              ${state.channels.length === 0 ? 'No channels added yet. Add your first channel above!' : 'No channels match your filter/search.'}
+            </div>
+          `}
+        </div>
+      `;
+
+      $('chBackBtn').addEventListener('click', () => { state.view = 'board'; renderAll(); });
+      $('chCancelEditBtn')?.addEventListener('click', () => { state.channelEditingId = null; renderChannelsView(); });
+
+      const saveChannelAction = () => {
+        const icon = $('chIconInput').value;
+        const name = $('chNameInput').value.trim();
+        const rawUrl = $('chUrlInput').value.trim();
+        if (!name) { showToast('Please enter a channel name!'); $('chNameInput').focus(); return; }
+        if (!rawUrl) { showToast('Please enter the channel link!'); $('chUrlInput').focus(); return; }
+        const url = normalizeChannelUrl(rawUrl);
+
+        if (state.channelEditingId) {
+          const idx = state.channels.findIndex((c) => c.id === state.channelEditingId);
+          if (idx !== -1) {
+            state.channels[idx] = { ...state.channels[idx], icon, name, url, updatedAt: Date.now() };
+          }
+          state.channelEditingId = null;
+          showToast('Channel updated!');
+        } else {
+          state.channels.unshift({
+            id: 'ch_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            icon,
+            name,
+            url,
+            createdAt: Date.now()
+          });
+          showToast('Channel saved!');
+        }
+        saveChannels();
+        renderChannelsView();
+      };
+
+      $('chSaveBtn').addEventListener('click', saveChannelAction);
+      $('chUrlInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveChannelAction(); });
+      $('chNameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveChannelAction(); });
+
+      $('channelsView').querySelectorAll('[data-ch-filter]').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.channelFilterIcon = b.dataset.chFilter;
+          renderChannelsView();
+        });
+      });
+
+      $('channelsView').querySelectorAll('[data-ch-edit]').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.channelEditingId = b.dataset.chEdit;
+          renderChannelsView();
+          $('chNameInput')?.focus();
+        });
+      });
+
+      $('channelsView').querySelectorAll('[data-ch-del]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const id = b.dataset.chDel;
+          state.channels = state.channels.filter((c) => c.id !== id);
+          if (state.channelEditingId === id) state.channelEditingId = null;
+          saveChannels();
+          renderChannelsView();
+          showToast('Channel removed');
+        });
+      });
+    }
+
+    function renderBinView() {
+      const deleted = state.items.filter((i) => !!i.deletedAt);
+      $('binView').innerHTML = `
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1628] p-4 space-y-3 shadow-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">🗑️ Deleted Items (${deleted.length})</h2>
+            <button id="binBackBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white">← Back to Board</button>
+          </div>
+          ${deleted.length ? `
+            <div class="space-y-2">
+              ${deleted.map((it) => `
+                <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(it.title || 'Untitled')}</div>
+                    <div class="text-[11px] text-slate-600 dark:text-slate-400">${it.status} • ${it.date || ''}</div>
+                  </div>
+                  <div class="flex gap-2">
+                    <button data-restore-id="${it.id}" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white">Restore</button>
+                    <button data-perm-del-id="${it.id}" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-600 text-white">Delete Forever</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : `<div class="text-center text-xs text-slate-600 dark:text-slate-400 py-8">Bin is empty.</div>`}
+        </div>
+      `;
+      $('binBackBtn').addEventListener('click', () => { state.view = 'board'; renderAll(); });
+      $('binView').querySelectorAll('[data-restore-id]').forEach((b) => b.addEventListener('click', () => {
+        const it = state.items.find((x) => x.id === b.dataset.restoreId);
+        if (it) { it.deletedAt = ''; saveLocal(true); renderAll(); showToast('Restored!'); }
+      }));
+      $('binView').querySelectorAll('[data-perm-del-id]').forEach((b) => b.addEventListener('click', () => {
+        state.items = state.items.filter((x) => x.id !== b.dataset.permDelId);
+        saveLocal(true); renderAll(); showToast('Deleted forever');
+      }));
+    }
+
+    function renderAll() {
+      document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+        const active = btn.dataset.navView === state.view;
+        btn.className = `nav-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition ${active ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`;
+      });
+      const filtered = getFilteredItems();
+      $('boardView').classList.toggle('hidden', state.view !== 'board');
+      $('analyticsView').classList.toggle('hidden', state.view !== 'analytics');
+      $('channelsView').classList.toggle('hidden', state.view !== 'channels');
+      $('binView').classList.toggle('hidden', state.view !== 'bin');
+      if (state.view === 'board') renderBoardView(filtered);
+      else if (state.view === 'analytics') renderAnalyticsView(filtered);
+      else if (state.view === 'channels') renderChannelsView();
+      else renderBinView();
+    }
+
+    function seedSamples() {
+      const today = new Date();
+      const samples = [
+        { title: 'Kerala Heavy Rain Alert', status: 'Idea', contentType: 'Post', format: 'Breaking News' },
+        { title: 'ISRO New Satellite Launch', status: 'Script', contentType: 'Reel', format: 'Tech / AI', thumbnailText: 'ISRO NEW\nLAUNCH\n2027' },
+        { title: 'Kochi Metro Water Extension', status: 'Ready', contentType: 'Post', format: 'Local Kerala' },
+        { title: 'AI Tools for Creators', status: 'Scheduled', contentType: 'Reel', format: 'Tech / AI', platforms: ['Instagram', 'YouTube Shorts'] },
+        { title: 'Dr. Tessy Thomas — Missile Woman', status: 'Published', contentType: 'Post', format: 'Sentimental News', performance: 'top', roughText: 'മിസൈൽ ലോകത്ത് പുരുഷാധിപത്യം വാണിരുന്ന കാലത്ത്, സ്വന്തം കരുത്തും ബുദ്ധിയും കൊണ്ട് രാജ്യത്തിന്റെ അഗ്നി മിസൈൽ പദ്ധതിക്ക് ചുക്കാൻ പിടിച്ച ഒരു മലയാളി.' },
+        { title: 'Top 5 Weekend Trips from TVM', status: 'Published', contentType: 'Reel', format: 'Lifestyle', performance: 'high', platforms: ['Instagram', 'YouTube Shorts'] }
+      ];
+      samples.forEach((s, idx) => {
+        const d = new Date(today);
+        d.setDate(today.getDate() - idx);
+        const dateStr = d.toISOString().slice(0, 10);
+        const it = createItem(s.status, s.title);
+        it.date = dateStr;
+        it.contentType = s.contentType;
+        it.format = s.format;
+        if (s.platforms) it.platforms = s.platforms;
+        if (s.performance) it.performance = s.performance;
+        if (s.roughText) it.roughText = s.roughText;
+        if (s.thumbnailText) it.thumbnailText = s.thumbnailText;
+        if (s.status === 'Published') it.publishedAt = d.toISOString();
+      });
+      saveLocal(true);
+      renderAll();
+      showToast('Added sample items!');
+    }
+
+    // Global Listeners
+    document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => { state.view = btn.dataset.navView; renderAll(); });
+    });
+    $('boardPlatformFilter').addEventListener('change', (e) => {
+      state.boardPlatform = e.target.value;
+      state.view = 'board';
+      renderAll();
+    });
+    $('searchInput').addEventListener('input', (e) => { state.search = e.target.value; renderAll(); });
+    $('addContentBtn').addEventListener('click', () => { const it = createItem('Idea', ''); openWorkspace(it.status, it.id); });
+    $('lightboxClose').addEventListener('click', () => $('lightboxModal').classList.add('hidden'));
+    $('lightboxDownloadBtn').addEventListener('click', () => {
+      downloadOriginalImage($('lightboxImg').dataset.src || $('lightboxImg').src, 'content_image');
+    });
+    $('lightboxModal').addEventListener('click', (e) => { if (e.target === $('lightboxModal')) $('lightboxModal').classList.add('hidden'); });
+    $('themeToggleBtn').addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.documentElement.classList.toggle('light', !isDark);
+      $('themeToggleBtn').textContent = isDark ? '☀️ Light' : '🌙 Dark';
+    });
+    $('syncBadgeBtn').addEventListener('click', () => showToast('Changes auto-saved locally. Use Export/Import to move between devices.'));
+    $('exportBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state.items, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'my_content_planner_backup.json';
+      a.click();
+      showToast('Exported JSON backup!');
+    });
+    $('importInput').addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed)) { state.items = parsed; saveLocal(true); renderAll(); showToast('Imported backup!'); }
+        } catch (err) { showToast('Invalid JSON file'); }
+      };
+      reader.readAsText(f);
+    });
+
+    // Quick Planner Bot (Zero-Lag Local Commands)
+    (function initQuickBot() {
+      const botHtml = `
+        <button id="botToggleBtn" title="Quick Assistant" class="fixed bottom-4 right-4 z-50 w-12 h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-xl flex items-center justify-center text-xl transition transform hover:scale-105">💬</button>
+        <div id="botPanel" class="hidden fixed bottom-20 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f1628] shadow-2xl overflow-hidden flex flex-col">
+          <div class="px-3.5 py-2.5 bg-indigo-600 text-white flex items-center justify-between">
+            <div>
+              <div class="text-xs font-extrabold">⚡ Quick Planner Bot</div>
+              <div class="text-[10px] opacity-90">Fast local commands (0 lag)</div>
+            </div>
+            <button id="botCloseBtn" class="text-white/90 hover:text-white text-sm font-bold px-1.5">✕</button>
+          </div>
+          <div id="botMessages" class="p-3 h-64 overflow-y-auto space-y-2 text-xs bg-slate-50 dark:bg-slate-900/50">
+            <div class="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
+              Hi! Try these fast commands:<br/>
+              • <b>add idea:</b> Kerala rain update<br/>
+              • <b>add script:</b> Viral reel hook<br/>
+              • <b>move</b> tessy <b>to</b> published<br/>
+              • <b>analytics</b> / <b>top</b> / <b>board</b> / <b>count</b>
+            </div>
+          </div>
+          <div class="p-2 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1628] flex gap-1.5">
+            <input id="botInput" type="text" placeholder="Type command..." class="flex-1 px-2.5 py-1.5 rounded-lg text-xs text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none focus:border-indigo-500" />
+            <button id="botSendBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white">Send</button>
+          </div>
+        </div>
+      `;
+      document.body.insertAdjacentHTML('beforeend', botHtml);
+
+      const toggleBtn = $('botToggleBtn');
+      const panel = $('botPanel');
+      const closeBtn = $('botCloseBtn');
+      const msgs = $('botMessages');
+      const input = $('botInput');
+      const sendBtn = $('botSendBtn');
+
+      const addMsg = (text, isUser = false) => {
+        const div = document.createElement('div');
+        div.className = isUser
+          ? 'p-2 rounded-xl bg-indigo-600 text-white ml-8 text-right break-words'
+          : 'p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 mr-6 break-words';
+        div.innerHTML = text;
+        msgs.appendChild(div);
+        msgs.scrollTop = msgs.scrollHeight;
+      };
+
+      const runCommand = (raw) => {
+        const text = raw.trim();
+        if (!text) return;
+        addMsg(escapeHtml(text), true);
+        const lower = text.toLowerCase();
+
+        const addMatch = text.match(/^add\s+(idea|script|ready|scheduled|published)\s*:\s*(.+)$/i);
+        if (addMatch) {
+          const st = normalizeStatus(addMatch[1]);
+          const title = addMatch[2].trim();
+          createItem(st, title);
+          renderAll();
+          addMsg(`✅ Added <b>${escapeHtml(title)}</b> to <b>${st}</b>.`);
+          return;
+        }
+        const moveMatch = text.match(/^move\s+(.+?)\s+to\s+(idea|script|ready|scheduled|published)$/i);
+        if (moveMatch) {
+          const q = moveMatch[1].trim().toLowerCase();
+          const target = normalizeStatus(moveMatch[2]);
+          const found = state.items.find((it) => !it.deletedAt && (it.title || '').toLowerCase().includes(q));
+          if (!found) { addMsg(`⚠️ Couldn't find "<b>${escapeHtml(moveMatch[1])}</b>".`); return; }
+          moveItemToStage(found.id, target);
+          renderAll();
+          addMsg(`🚀 Moved <b>${escapeHtml(found.title)}</b> to <b>${target}</b>.`);
+          return;
+        }
+        if (lower === 'analytics' || lower === 'show analytics') { state.view = 'analytics'; renderAll(); addMsg('📊 Opened <b>Analytics</b>.'); return; }
+        if (lower === 'board' || lower === 'home' || lower === 'back') { state.view = 'board'; renderAll(); addMsg('📋 Returned to <b>Status Board</b>.'); return; }
+        if (['top', 'high', 'medium', 'med', 'low', 'unrated'].includes(lower)) {
+          state.analyticsPerf = lower === 'med' ? 'medium' : lower;
+          state.view = 'analytics';
+          renderAll();
+          addMsg(`🏆 Filtered Analytics by <b>${state.analyticsPerf}</b>.`);
+          return;
+        }
+        if (lower === 'count' || lower === 'summary' || lower === 'status') {
+          const active = state.items.filter((i) => !i.deletedAt);
+          const c = { Idea: 0, Script: 0, Ready: 0, Scheduled: 0, Published: 0 };
+          active.forEach((i) => { if (c[i.status] !== undefined) c[i.status]++; });
+          addMsg(`📊 <b>Summary (${active.length}):</b><br/>• Idea: ${c.Idea}<br/>• Script: ${c.Script}<br/>• Ready: ${c.Ready}<br/>• Scheduled: ${c.Scheduled}<br/>• Published: ${c.Published}`);
+          return;
+        }
+        addMsg(`Try: <b>add idea:</b> title, <b>move</b> title <b>to</b> published, <b>analytics</b>, <b>top</b>, or <b>count</b>.`);
+      };
+
+      toggleBtn.addEventListener('click', () => { panel.classList.toggle('hidden'); if (!panel.classList.contains('hidden')) input.focus(); });
+      closeBtn.addEventListener('click', () => panel.classList.add('hidden'));
+      sendBtn.addEventListener('click', () => { runCommand(input.value); input.value = ''; });
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { runCommand(input.value); input.value = ''; } });
+    })();
+
+    // Boot
+    loadLocal();
+    if (state.items.length === 0) seedSamples();
+    else renderAll();
+    // Restore 100% original-quality images from IndexedDB after refresh
+    window.__idbReady = idbLoadAllImages().then((imgMap) => {
+      let changed = false;
+      state.items.forEach((it) => {
+        const saved = imgMap[it.id];
+        if (Array.isArray(saved) && saved.length > 0 && (!it.rawImages || it.rawImages.length < saved.length)) {
+          it.rawImages = saved;
+          changed = true;
+        }
+      });
+      if (changed) renderAll();
+      return imgMap;
+    });
+  </script>
+
+  <!-- Google Drive 1-Click Upload Integration -->
+  <script>
+    (function initGoogleDriveIntegration() {
+      const GOOGLE_CLIENT_ID = '188035938403-j70kt0ar2s784k66us26iab2pg0v6e78.apps.googleusercontent.com';
+      const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+      const FOLDER_NAME = 'My Content Planner Media';
+
+      let tokenClient = null;
+      let accessToken = '';
+      let folderIdCache = '';
+      window.isGoogleDriveConnected = false;
+
+      const btn = document.getElementById('driveConnectBtn');
+      const updateDriveBtn = (connected, text) => {
+        if (!btn) return;
+        if (connected) {
+          btn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-emerald-400/50 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 flex items-center gap-1.5 hover:opacity-90 transition';
+          btn.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>${text || 'Drive Connected'}</span>`;
+        } else {
+          btn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-blue-400/50 bg-blue-50 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300 flex items-center gap-1.5 hover:opacity-90 transition';
+          btn.innerHTML = `<span>${text || '☁️ Connect Drive'}</span>`;
+        }
+      };
+
+      const ensureFolder = async () => {
+        if (folderIdCache) return folderIdCache;
+        const q = encodeURIComponent(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        const data = await res.json();
+        if (data.files && data.files.length > 0) {
+          folderIdCache = data.files[0].id;
+          return folderIdCache;
+        }
+        const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            name: FOLDER_NAME,
+            mimeType: 'application/vnd.google-apps.folder'
+          })
+        });
+        const created = await createRes.json();
+        folderIdCache = created.id || '';
+        return folderIdCache;
+      };
+
+      window.uploadFileToGoogleDrive = async (file) => {
+        if (!accessToken) throw new Error('Google Drive not connected');
+        const folderId = await ensureFolder();
+        const metadata = {
+          name: `${Date.now()}_${file.name}`,
+          parents: folderId ? [folderId] : undefined
+        };
+        const form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+        form.append('file', file);
+
+        const uploadRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}` },
+          body: form
+        });
+        const uploaded = await uploadRes.json();
+        if (!uploaded.id) throw new Error('Upload failed');
+
+        // Make ONLY this uploaded image viewable by direct link so your tablet loads it instantly
+        await fetch(`https://www.googleapis.com/drive/v3/files/${uploaded.id}/permissions`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ role: 'reader', type: 'anyone' })
+        });
+
+        // Direct high-res image URL that renders inline inside <img> on every device
+        return `https://lh3.googleusercontent.com/d/${uploaded.id}`;
+      };
+
+      const initTokenClient = () => {
+        if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) return false;
+        tokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_CLIENT_ID,
+          scope: DRIVE_SCOPE,
+          callback: (resp) => {
+            if (resp && resp.access_token) {
+              accessToken = resp.access_token;
+              window.isGoogleDriveConnected = true;
+              updateDriveBtn(true, 'Drive Connected');
+              if (typeof showToast === 'function') showToast('☁️ Google Drive connected!');
+            }
+          }
+        });
+        return true;
+      };
+
+      if (btn) {
+        btn.addEventListener('click', () => {
+          if (!tokenClient && !initTokenClient()) {
+            if (typeof showToast === 'function') showToast('Google login script still loading, try again in 2s...');
+            return;
+          }
+          tokenClient.requestAccessToken({ prompt: accessToken ? '' : 'consent' });
+        });
+      }
+    })();
+  </script>
+
+  <!-- Firebase Cloud Live Sync Module -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const syncBtn = document.getElementById('syncBadgeBtn');
+    const setBadge = (online, text) => {
+      if (!syncBtn) return;
+      if (online) {
+        syncBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-emerald-400/50 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 flex items-center gap-1.5 hover:opacity-90 transition';
+        syncBtn.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>${text || 'Cloud Live Sync'}</span>`;
+      } else {
+        syncBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-amber-400/50 bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 flex items-center gap-1.5 hover:opacity-90 transition';
+        syncBtn.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>${text || 'Local Sync Mode'}</span>`;
+      }
+    };
+
+    (async function initCloudSync() {
+      try {
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          setBadge(false, 'Local Sync Mode');
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // Rule 3: Auth before any Firestore queries
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        const user = auth.currentUser;
+        if (!user) {
+          setBadge(false, 'Local Sync Mode');
+          return;
+        }
+
+        // Rule 1: Strict public artifact paths for cross-device sync
+        const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'content_items');
+        const chunkColRef = collection(db, 'artifacts', appId, 'public', 'data', 'content_image_chunks');
+        const CHUNK_SIZE = 600000; // Safe below Firestore's 1MB per-document limit
+        let lastLocalEditAt = 0;
+        let isPushing = false;
+        const latestCloudChunks = new Map(); // itemId -> { imgIdx -> { chunkIdx: str } }
+
+        const pushItemImagesChunked = async (itemId, rawImages) => {
+          if (!Array.isArray(rawImages)) return;
+          let totalAll = 0;
+          rawImages.forEach((u) => { if (typeof u === 'string' && u) totalAll += Math.ceil(u.length / CHUNK_SIZE); });
+          let uploadedAll = 0;
+          const setUploadUI = (text, spinning = true, done = false) => {
+            const box = document.getElementById('edUploadStatus');
+            const txt = document.getElementById('edUploadStatusText');
+            if (!box || !txt) return;
+            box.classList.remove('hidden');
+            txt.textContent = text;
+            const spinner = box.querySelector('span');
+            if (spinner) {
+              spinner.classList.toggle('hidden', !spinning);
+            }
+            if (done) {
+              box.className = 'rounded-lg border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-2 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 flex items-center gap-2';
+              setTimeout(() => box.classList.add('hidden'), 3500);
+            } else {
+              box.className = 'rounded-lg border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/10 px-2.5 py-2 text-[11px] font-bold text-indigo-800 dark:text-indigo-200 flex items-center gap-2';
+            }
+          };
+          for (let imgIdx = 0; imgIdx < rawImages.length; imgIdx++) {
+            const dataUrl = rawImages[imgIdx];
+            if (typeof dataUrl !== 'string' || !dataUrl) continue;
+            const totalChunks = Math.ceil(dataUrl.length / CHUNK_SIZE);
+            for (let cIdx = 0; cIdx < totalChunks; cIdx++) {
+              setBadge(true, `Uploading ${uploadedAll + 1}/${totalAll}...`);
+              setUploadUI(`Uploading photo to cloud (${uploadedAll + 1} / ${totalAll} chunks)...`, true, false);
+              const part = dataUrl.slice(cIdx * CHUNK_SIZE, (cIdx + 1) * CHUNK_SIZE);
+              const chunkId = `${itemId}__img${imgIdx}__c${cIdx}`;
+              await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'content_image_chunks', chunkId), {
+                itemId,
+                imgIdx,
+                cIdx,
+                totalChunks,
+                totalImgs: rawImages.length,
+                data: part,
+                updatedAt: Date.now()
+              });
+              uploadedAll++;
+            }
+          }
+          if (totalAll > 0) {
+            setUploadUI(`☁️ Uploaded & synced to cloud (${totalAll} chunks, 100% quality)!`, false, true);
+            showToast('Image uploaded & synced to cloud!');
+          }
+        };
+
+        // Direct hook so image uploads immediately stream chunks to Firestore
+        window.pushItemImagesToCloudNow = (itemId, rawImages) => {
+          if (!auth.currentUser) return;
+          pushItemImagesChunked(itemId, rawImages).then(() => {
+            setBadge(true, 'Cloud Live Sync');
+          }).catch((err) => {
+            console.error('Direct chunk upload error:', err);
+            setBadge(true, 'Cloud Live Sync');
+          });
+        };
+
+        const assembleImagesForItem = (itemId) => {
+          const imgGroups = latestCloudChunks.get(itemId);
+          if (!imgGroups) return null;
+          const result = [];
+          const sortedImgIndices = Array.from(imgGroups.keys()).sort((a, b) => a - b);
+          for (const imgIdx of sortedImgIndices) {
+            const meta = imgGroups.get(imgIdx);
+            if (!meta || !meta.totalChunks) continue;
+            let full = '';
+            let complete = true;
+            for (let cIdx = 0; cIdx < meta.totalChunks; cIdx++) {
+              if (!meta.parts.has(cIdx)) { complete = false; break; }
+              full += meta.parts.get(cIdx);
+            }
+            if (complete && full) result.push(full);
+          }
+          return result.length > 0 ? result : null;
+        };
+
+        // Helper: re-attach all assembled cloud chunks to matching state.items
+        const applyAllAssembledChunks = () => {
+          let changed = false;
+          latestCloudChunks.forEach((_, itemId) => {
+            const assembled = assembleImagesForItem(itemId);
+            if (!assembled || assembled.length === 0) return;
+            const it = state.items.find((x) => x.id === itemId);
+            if (it) {
+              const cur = Array.isArray(it.rawImages) ? it.rawImages : [];
+              const different = cur.length !== assembled.length || (cur[0] || '').length !== (assembled[0] || '').length;
+              if (different) {
+                it.rawImages = assembled;
+                if (typeof idbUpdateItemImages === 'function') idbUpdateItemImages(itemId, assembled);
+                changed = true;
+              }
+            }
+          });
+          if (changed) {
+            renderAll();
+            if (state.wsActiveId) renderWorkspace();
+          }
+        };
+
+        const pushAllToCloud = async () => {
+          if (isPushing || !auth.currentUser) return;
+          isPushing = true;
+          try {
+            const snapshot = [...state.items];
+            for (const item of snapshot) {
+              if (!item || !item.id) continue;
+              const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'content_items', item.id);
+              const imgs = Array.isArray(item.rawImages) ? item.rawImages : [];
+              const previews = Array.isArray(item.syncPreviews) ? item.syncPreviews : [];
+              // Store metadata + crisp syncPreviews in the SAME main doc (instant on tablet!)
+              const safePreviews = previews.filter((p) => typeof p === 'string' && p.length < 350000);
+              const payload = {
+                ...item,
+                rawImages: [],
+                syncPreviews: safePreviews,
+                imageCount: imgs.length,
+                updatedAt: Date.now()
+              };
+              await setDoc(docRef, payload, { merge: true });
+            }
+            setBadge(true, 'Cloud Live Sync');
+          } catch (err) {
+            console.error('Cloud sync push error:', err);
+          } finally {
+            isPushing = false;
+          }
+        };
+
+        // Wrap global saveLocal so every edit pushes to Firestore
+        const origSaveLocal = window.saveLocal;
+        let cloudTimer = null;
+        window.saveLocal = function (immediate = false) {
+          lastLocalEditAt = Date.now();
+          if (typeof origSaveLocal === 'function') origSaveLocal(immediate);
+          clearTimeout(cloudTimer);
+          if (immediate) pushAllToCloud();
+          else cloudTimer = setTimeout(pushAllToCloud, 600);
+        };
+
+        // Listen for chunked full-quality images from other devices
+        onSnapshot(
+          chunkColRef,
+          (snap) => {
+            snap.forEach((d) => {
+              const ch = d.data();
+              if (!ch || !ch.itemId || typeof ch.data !== 'string') return;
+              if (!latestCloudChunks.has(ch.itemId)) latestCloudChunks.set(ch.itemId, new Map());
+              const imgGroups = latestCloudChunks.get(ch.itemId);
+              if (!imgGroups.has(ch.imgIdx)) imgGroups.set(ch.imgIdx, { totalChunks: ch.totalChunks, parts: new Map() });
+              const meta = imgGroups.get(ch.imgIdx);
+              meta.totalChunks = ch.totalChunks;
+              meta.parts.set(ch.cIdx, ch.data);
+            });
+            applyAllAssembledChunks();
+          },
+          (err) => { console.error('Chunk listener error:', err); }
+        );
+
+        // Listen for real-time metadata updates from other devices
+        onSnapshot(
+          colRef,
+          async (snap) => {
+            setBadge(true, 'Cloud Live Sync');
+            await (window.__idbReady || Promise.resolve({}));
+            const imgMap = await idbLoadAllImages();
+            if (Date.now() - lastLocalEditAt < 1500) return;
+            if (snap.empty) {
+              if (state.items.length > 0) pushAllToCloud();
+              return;
+            }
+            const cloudItems = [];
+            const localById = new Map(state.items.map((i) => [i.id, i]));
+            snap.forEach((d) => {
+              const data = d.data();
+              if (data && data.id) {
+                const local = localById.get(data.id);
+                const idbImgs = imgMap[data.id];
+                const chunkImgs = assembleImagesForItem(data.id);
+                const cloudPreviews = Array.isArray(data.syncPreviews) ? data.syncPreviews : [];
+                // Prefer full-quality local/IndexedDB images; otherwise show instant cloudPreviews on tablet!
+                if (Array.isArray(idbImgs) && idbImgs.length > 0) {
+                  data.rawImages = idbImgs;
+                } else if (chunkImgs && chunkImgs.length > 0) {
+                  data.rawImages = chunkImgs;
+                  if (typeof idbUpdateItemImages === 'function') idbUpdateItemImages(data.id, chunkImgs);
+                } else if (local && Array.isArray(local.rawImages) && local.rawImages.length > 0) {
+                  data.rawImages = local.rawImages;
+                } else if (cloudPreviews.length > 0) {
+                  data.rawImages = cloudPreviews;
+                }
+                cloudItems.push(data);
+              }
+            });
+            cloudItems.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+            state.items = cloudItems;
+            if (typeof origSaveLocal === 'function') origSaveLocal(true);
+            renderAll();
+            applyAllAssembledChunks();
+          },
+          (err) => {
+            console.error('Cloud sync listener error:', err);
+            setBadge(false, 'Local Sync Mode');
+          }
+        );
+
+        // Allow manual force sync when clicking the green badge
+        if (syncBtn) {
+          syncBtn.addEventListener('click', () => {
+            pushAllToCloud();
+            showToast('Cloud Live Sync active — synced!');
+          });
+        }
+      } catch (e) {
+        console.error('Cloud sync init failed:', e);
+        setBadge(false, 'Local Sync Mode');
+      }
+    })();
+  </script>
+</body>
+</html>
