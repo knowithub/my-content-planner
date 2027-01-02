@@ -215,8 +215,8 @@
       view: 'board',
       boardPlatform: 'ALL',
       search: '',
-      analyticsSubView: 'calendar', // 'calendar' | 'notepad'
-      calendarRangeMode: 'week',  // 'today' | 'week' | 'month' | 'customize'
+      analyticsSubView: 'calendar',
+      calendarRangeMode: 'week',
       calendarRangePopoverOpen: false,
       calendarWeekOffset: 0,
       calendarMonthOffset: 0,
@@ -233,7 +233,7 @@
       wsStage: null,
       wsActiveId: null,
       wsPreviewMode: false,
-      descFontSize: 'h3', // 'h1' | 'h2' | 'h3'
+      descFontSize: 'h3',
       descBold: false,
       descItalic: false
     };
@@ -336,6 +336,10 @@
       return getItemImages(item).map((x) => x.src);
     }
 
+    function touchItem(item) {
+      if (item) item.updatedAt = Date.now();
+    }
+
     let saveTimer = null;
 
     // IndexedDB store for unlimited, 100% original-quality images
@@ -404,6 +408,10 @@
       state.items.forEach((it, idx) => {
         if (typeof it.orderIndex !== 'number') {
           it.orderIndex = idx;
+        }
+        if (typeof it.updatedAt !== 'number') {
+          const parsed = Date.parse(it.publishedAt || it.createdAt || '');
+          it.updatedAt = Number.isFinite(parsed) ? parsed : (Date.now() - idx * 1000);
         }
       });
     }
@@ -520,10 +528,11 @@
     function createItem(status = 'Idea', title = '') {
       ensureOrderIndices();
       const minOrder = state.items.reduce((m, x) => Math.min(m, typeof x.orderIndex === 'number' ? x.orderIndex : 0), 0);
-      const now = new Date().toISOString();
+      const nowIso = new Date().toISOString();
+      const nowMs = Date.now();
       const nowTime = new Date().toTimeString().slice(0, 5);
       const it = {
-        id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        id: 'item_' + nowMs + '_' + Math.random().toString(36).slice(2, 6),
         orderIndex: minOrder - 1,
         title,
         status: normalizeStatus(status),
@@ -531,11 +540,12 @@
         contentType: 'Post',
         platforms: ['Facebook', 'Instagram'],
         postStoryOnBoth: false,
-        date: now.slice(0, 10),
+        date: nowIso.slice(0, 10),
         time: nowTime,
         reminderAt: '',
-        createdAt: now,
-        publishedAt: status === 'Published' ? now : '',
+        createdAt: nowIso,
+        updatedAt: nowMs,
+        publishedAt: status === 'Published' ? nowIso : '',
         sourceLink: '',
         videoLink: '',
         sourceLinks: [],
@@ -561,10 +571,10 @@
       if (st === 'Published' && !it.publishedAt) {
         it.publishedAt = new Date().toISOString();
       }
+      touchItem(it);
       saveLocal(true);
     }
 
-    // Priority rank: Flagged (0) -> Starred (1) -> Others (2); preserves original orderIndex within each group
     function sortColumnItemsByPriority(items) {
       const rank = (it) => (it.flagged ? 0 : (it.starred ? 1 : 2));
       return [...items].sort((a, b) => {
@@ -671,7 +681,6 @@
       });
     }
 
-    // Expanded Description Editor Modal logic
     function applyDescEditorStyles() {
       const ta = $('descModalTextarea');
       if (!ta) return;
@@ -718,6 +727,7 @@
             const em = b.dataset.modalEmoji;
             ta.value = ta.value.slice(0, start) + em + ta.value.slice(end);
             item.roughText = ta.value;
+            touchItem(item);
             if ($('edRoughText')) $('edRoughText').value = ta.value;
             saveLocal();
             applyDescEditorStyles();
@@ -729,6 +739,7 @@
 
       ta.oninput = () => {
         item.roughText = ta.value;
+        touchItem(item);
         if ($('edRoughText')) $('edRoughText').value = ta.value;
         saveLocal();
         applyDescEditorStyles();
@@ -741,6 +752,7 @@
           const next = fn(ta.value.slice(start, end));
           ta.value = ta.value.slice(0, start) + next + ta.value.slice(end);
           item.roughText = ta.value;
+          touchItem(item);
           if ($('edRoughText')) $('edRoughText').value = ta.value;
           saveLocal();
           applyDescEditorStyles();
@@ -749,6 +761,7 @@
         } else {
           ta.value = fn(ta.value);
           item.roughText = ta.value;
+          touchItem(item);
           if ($('edRoughText')) $('edRoughText').value = ta.value;
           saveLocal();
           applyDescEditorStyles();
@@ -771,6 +784,7 @@
       $('descModalCopyBtn').onclick = () => copyText(ta.value || '');
       $('descModalBackBtn').onclick = () => {
         item.roughText = ta.value;
+        touchItem(item);
         if ($('edRoughText')) $('edRoughText').value = ta.value;
         saveLocal(true);
         modal.classList.add('hidden');
@@ -825,6 +839,7 @@
       `;
 
       $('wsSaveBtn').addEventListener('click', () => {
+        touchItem(item);
         saveLocal(true);
         showToast('Saved! Showing preview');
         if (item.status === 'Published') state.wsPreviewMode = false;
@@ -900,7 +915,7 @@
           </div>
         `;
         $('wsBody').querySelectorAll('[data-rate-perf]').forEach((b) => {
-          b.addEventListener('click', () => { item.performance = b.dataset.ratePerf; saveLocal(true); renderWorkspace(); });
+          b.addEventListener('click', () => { item.performance = b.dataset.ratePerf; touchItem(item); saveLocal(true); renderWorkspace(); });
         });
         $('wsBody').querySelectorAll('[data-preview-img]').forEach((im) => {
           im.addEventListener('click', () => openLightbox(im.dataset.previewImg));
@@ -909,7 +924,7 @@
         $('wsSaveImgBtn')?.addEventListener('click', () => downloadOriginalImage(imgs[0], item.title));
         $('wsCopyDescBtn')?.addEventListener('click', () => copyText(item.roughText || item.title || ''));
         $('wsCopyDescFooterBtn')?.addEventListener('click', () => copyText(item.roughText || item.title || ''));
-        $('wsDeleteBtn')?.addEventListener('click', () => { item.deletedAt = new Date().toISOString(); saveLocal(true); closeWorkspace(); });
+        $('wsDeleteBtn')?.addEventListener('click', () => { item.deletedAt = new Date().toISOString(); touchItem(item); saveLocal(true); closeWorkspace(); });
         $('wsPrevStage')?.addEventListener('click', () => { moveItemToStage(item.id, prevSt.id); renderWorkspace(); });
         return;
       }
@@ -1077,8 +1092,8 @@
         </div>
       `;
 
-      $('edTitle').addEventListener('input', (e) => { item.title = e.target.value; saveLocal(); });
-      $('edRoughText').addEventListener('input', (e) => { item.roughText = e.target.value; saveLocal(); });
+      $('edTitle').addEventListener('input', (e) => { item.title = e.target.value; touchItem(item); saveLocal(); });
+      $('edRoughText').addEventListener('input', (e) => { item.roughText = e.target.value; touchItem(item); saveLocal(); });
       $('edExpandDescBtn').addEventListener('click', () => openDescEditorModal(item));
       $('edCopyDescBtn').addEventListener('click', () => copyText(item.roughText || ''));
       $('wsBody').querySelectorAll('[data-emoji]').forEach((b) => {
@@ -1086,6 +1101,7 @@
           const ta = $('edRoughText');
           ta.value += b.dataset.emoji;
           item.roughText = ta.value;
+          touchItem(item);
           saveLocal();
           ta.focus();
         });
@@ -1103,7 +1119,7 @@
         edThumb.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' && edThumb.value.split('\n').length >= 10) e.preventDefault();
         });
-        edThumb.addEventListener('input', () => { updateRows(); item.thumbnailText = edThumb.value; saveLocal(); });
+        edThumb.addEventListener('input', () => { updateRows(); item.thumbnailText = edThumb.value; touchItem(item); saveLocal(); });
       }
 
       $('edAddSourceLinkBtn')?.addEventListener('click', () => {
@@ -1114,6 +1130,7 @@
         }
         links.push('');
         item.videoLink = links[0] || '';
+        touchItem(item);
         saveLocal(true);
         renderWorkspace();
         const inputs = $('wsBody').querySelectorAll('[data-source-idx]');
@@ -1127,6 +1144,7 @@
           const val = e.target.value.trim();
           links[idx] = val;
           item.videoLink = links[0] || '';
+          touchItem(item);
           const href = normalizeChannelUrl(val);
           const openBtn = $('wsBody').querySelector(`[data-open-source="${idx}"]`);
           if (openBtn) {
@@ -1144,36 +1162,40 @@
           const links = getItemSourceLinks(item);
           links.splice(idx, 1);
           item.videoLink = links[0] || '';
+          touchItem(item);
           saveLocal(true);
           renderWorkspace();
         });
       });
 
-      $('edFlagBtn').addEventListener('click', () => { item.flagged = !item.flagged; saveLocal(true); renderWorkspace(); });
-      $('edStarBtn').addEventListener('click', () => { item.starred = !item.starred; saveLocal(true); renderWorkspace(); });
-      $('edType').addEventListener('change', (e) => { item.contentType = e.target.value; saveLocal(true); });
-      $('edFormat').addEventListener('change', (e) => { item.format = e.target.value; saveLocal(true); });
+      $('edFlagBtn').addEventListener('click', () => { item.flagged = !item.flagged; touchItem(item); saveLocal(true); renderWorkspace(); });
+      $('edStarBtn').addEventListener('click', () => { item.starred = !item.starred; touchItem(item); saveLocal(true); renderWorkspace(); });
+      $('edType').addEventListener('change', (e) => { item.contentType = e.target.value; touchItem(item); saveLocal(true); });
+      $('edFormat').addEventListener('change', (e) => { item.format = e.target.value; touchItem(item); saveLocal(true); });
       $('edDate').addEventListener('change', (e) => {
         item.date = e.target.value;
+        touchItem(item);
         const pubDate = $('edPublishDate');
         if (pubDate) pubDate.value = e.target.value;
         saveLocal(true);
       });
       $('edPublishDate')?.addEventListener('change', (e) => {
         item.date = e.target.value;
+        touchItem(item);
         const mainDate = $('edDate');
         if (mainDate) mainDate.value = e.target.value;
         saveLocal(true);
       });
-      $('edTime').addEventListener('change', (e) => { item.time = e.target.value; saveLocal(true); });
+      $('edTime').addEventListener('change', (e) => { item.time = e.target.value; touchItem(item); saveLocal(true); });
       $('edStage').addEventListener('change', (e) => { moveItemToStage(item.id, e.target.value); renderWorkspace(); });
-      $('edPerf')?.addEventListener('change', (e) => { item.performance = e.target.value; saveLocal(true); });
+      $('edPerf')?.addEventListener('change', (e) => { item.performance = e.target.value; touchItem(item); saveLocal(true); });
 
       $('wsBody').querySelectorAll('[data-plat]').forEach((cb) => {
         cb.addEventListener('change', () => {
           const set = new Set(item.platforms || []);
           if (cb.checked) set.add(cb.dataset.plat); else set.delete(cb.dataset.plat);
           item.platforms = Array.from(set);
+          touchItem(item);
           saveLocal(true);
         });
       });
@@ -1208,6 +1230,7 @@
         }
 
         item.rawImages = entries;
+        touchItem(item);
         await idbUpdateItemImages(item.id, item.rawImages);
         saveLocal(true);
         if (statusBox) statusBox.classList.add('hidden');
@@ -1245,6 +1268,7 @@
               name: target.name
             };
             item.rawImages = entries;
+            touchItem(item);
             if (Array.isArray(item.syncPreviews) && item.syncPreviews[idx] !== undefined) {
               item.syncPreviews[idx] = driveUrl;
             }
@@ -1269,6 +1293,7 @@
           const removed = entries[idx];
           entries.splice(idx, 1);
           item.rawImages = entries;
+          touchItem(item);
           if (Array.isArray(item.syncPreviews)) item.syncPreviews.splice(idx, 1);
           await idbUpdateItemImages(item.id, item.rawImages);
           saveLocal(true);
@@ -1297,7 +1322,7 @@
 
       $('wsPrevStage')?.addEventListener('click', () => { moveItemToStage(item.id, prevSt.id); renderWorkspace(); });
       $('wsNextStage')?.addEventListener('click', () => { moveItemToStage(item.id, nextSt.id); renderWorkspace(); });
-      $('wsDeleteBtn')?.addEventListener('click', () => { item.deletedAt = new Date().toISOString(); saveLocal(true); closeWorkspace(); });
+      $('wsDeleteBtn')?.addEventListener('click', () => { item.deletedAt = new Date().toISOString(); touchItem(item); saveLocal(true); closeWorkspace(); });
     }
 
     function downloadOriginalImage(dataUrl, baseName) {
@@ -2055,7 +2080,7 @@
       $('binBackBtn').addEventListener('click', () => { state.view = 'board'; renderAll(); });
       $('binView').querySelectorAll('[data-restore-id]').forEach((b) => b.addEventListener('click', () => {
         const it = state.items.find((x) => x.id === b.dataset.restoreId);
-        if (it) { it.deletedAt = ''; saveLocal(true); renderAll(); showToast('Restored!'); }
+        if (it) { it.deletedAt = ''; touchItem(it); saveLocal(true); renderAll(); showToast('Restored!'); }
       }));
       $('binView').querySelectorAll('[data-perm-del-id]').forEach((b) => b.addEventListener('click', () => {
         state.items = state.items.filter((x) => x.id !== b.dataset.permDelId);
@@ -2099,7 +2124,13 @@
       document.documentElement.classList.toggle('light', !isDark);
       $('themeToggleBtn').textContent = isDark ? '☀️ Light' : '🌙 Dark';
     });
-    $('syncBadgeBtn').addEventListener('click', () => showToast('Changes auto-saved locally. Use Export/Import to move between devices.'));
+    $('syncBadgeBtn').addEventListener('click', () => {
+      if (window.isGoogleDriveConnected && typeof window.pullDataFromGoogleDrive === 'function') {
+        window.pullDataFromGoogleDrive(false);
+      } else {
+        showToast('Changes auto-saved locally. Click Connect Drive for cloud sync.');
+      }
+    });
     $('exportBtn').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(state.items, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
@@ -2233,7 +2264,7 @@
     });
   </script>
 
-  <!-- Google Drive 1-Click Upload Integration (with Upload-Safe Silent Auto-Refresh & File Delete) -->
+  <!-- Google Drive 1-Click Upload Integration (Smart Timestamp Merge + Auto Focus/Background Sync + File Delete) -->
   <script>
     (function initGoogleDriveIntegration() {
       const GOOGLE_CLIENT_ID = '188035938403-j70kt0ar2s784k66us26iab2pg0v6e78.apps.googleusercontent.com';
@@ -2248,10 +2279,15 @@
       let syncFileIdCache = '';
       let driveSyncTimer = null;
       let isDriveSyncing = false;
+      let isDrivePulling = false;
+      let pushQueued = false;
+      let pullQueued = false;
       let activeUploadsCount = 0;
       let refreshTimer = null;
       let refreshQueued = false;
       let isRefreshingToken = false;
+      let pollInterval = null;
+      let lastRemoteModified = '';
       window.isGoogleDriveConnected = false;
 
       const btn = document.getElementById('driveConnectBtn');
@@ -2268,7 +2304,7 @@
         }
       };
 
-      const isBusyUploadingOrSyncing = () => activeUploadsCount > 0 || isDriveSyncing;
+      const isBusyUploadingOrSyncing = () => activeUploadsCount > 0 || isDriveSyncing || isDrivePulling;
 
       const scheduleSilentRefresh = (expiresInSec = 3500) => {
         clearTimeout(refreshTimer);
@@ -2341,8 +2377,7 @@
         return folderIdCache;
       };
 
-      const findSyncFileId = async () => {
-        if (syncFileIdCache) return syncFileIdCache;
+      const findSyncFileMeta = async () => {
         const folderId = await ensureFolder();
         const q = encodeURIComponent(`name='${SYNC_FILE_NAME}' and '${folderId}' in parents and trashed=false`);
         const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`, {
@@ -2352,9 +2387,15 @@
         const data = await res.json();
         if (data.files && data.files.length > 0) {
           syncFileIdCache = data.files[0].id;
-          return syncFileIdCache;
+          return data.files[0];
         }
-        return '';
+        return null;
+      };
+
+      const findSyncFileId = async () => {
+        if (syncFileIdCache) return syncFileIdCache;
+        const meta = await findSyncFileMeta();
+        return meta ? meta.id : '';
       };
 
       const extractDriveFileId = (url) => {
@@ -2388,28 +2429,41 @@
         }
       };
 
+      const getItemUpdatedMs = (it) => {
+        if (it && typeof it.updatedAt === 'number' && Number.isFinite(it.updatedAt)) return it.updatedAt;
+        const parsed = Date.parse(it?.publishedAt || it?.createdAt || '');
+        return Number.isFinite(parsed) ? parsed : 0;
+      };
+
+      const buildLightweightDriveItems = () => state.items.map((it) => {
+        const imgs = Array.isArray(it.rawImages) ? it.rawImages : [];
+        const cloudImgs = imgs.filter((entry) => {
+          const s = typeof entry === 'string' ? entry : entry?.src;
+          return typeof s === 'string' && /^https?:\/\//i.test(s);
+        });
+        return {
+          ...it,
+          updatedAt: getItemUpdatedMs(it),
+          rawImages: cloudImgs,
+          syncPreviews: cloudImgs.map((x) => typeof x === 'string' ? x : x.src)
+        };
+      });
+
       window.pushDataToGoogleDrive = async (silent = false) => {
-        if (!accessToken || isDriveSyncing) return;
+        if (!accessToken) return;
+        if (isDriveSyncing) {
+          pushQueued = true;
+          return;
+        }
         isDriveSyncing = true;
+        pushQueued = false;
         try {
           const folderId = await ensureFolder();
           const fileId = await findSyncFileId();
-          const lightItems = state.items.map((it) => {
-            const imgs = Array.isArray(it.rawImages) ? it.rawImages : [];
-            const cloudUrls = imgs.filter((entry) => {
-              const s = typeof entry === 'string' ? entry : entry?.src;
-              return typeof s === 'string' && /^https?:\/\//i.test(s);
-            });
-            return {
-              ...it,
-              rawImages: cloudUrls.length ? cloudUrls : [],
-              syncPreviews: cloudUrls.length ? cloudUrls.map((x) => typeof x === 'string' ? x : x.src) : (Array.isArray(it.syncPreviews) ? it.syncPreviews.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)) : [])
-            };
-          });
           const payload = JSON.stringify({
-            version: 1,
+            version: 2,
             updatedAt: Date.now(),
-            items: lightItems,
+            items: buildLightweightDriveItems(),
             channels: state.channels || [],
             notes: state.notes || []
           });
@@ -2420,8 +2474,8 @@
           form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
           form.append('file', new Blob([payload], { type: 'application/json' }));
           const url = fileId
-            ? `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart&fields=id`
-            : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
+            ? `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart&fields=id,modifiedTime`
+            : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime';
           const res = await fetch(url, {
             method: fileId ? 'PATCH' : 'POST',
             headers: { Authorization: `Bearer ${accessToken}` },
@@ -2430,6 +2484,7 @@
           if (res.status === 401) throw new Error('DRIVE_401');
           const saved = await res.json();
           if (saved.id) syncFileIdCache = saved.id;
+          if (saved.modifiedTime) lastRemoteModified = saved.modifiedTime;
           if (!silent && typeof showToast === 'function') showToast('☁️ Synced to Google Drive!');
         } catch (err) {
           if (err && err.message === 'DRIVE_401') {
@@ -2439,19 +2494,79 @@
           }
         } finally {
           isDriveSyncing = false;
-          flushQueuedRefresh();
+          if (pushQueued) {
+            pushQueued = false;
+            window.pushDataToGoogleDrive(true);
+          } else if (pullQueued) {
+            pullQueued = false;
+            window.pullDataFromGoogleDrive(true);
+          } else {
+            flushQueuedRefresh();
+          }
         }
       };
 
-      window.pullDataFromGoogleDrive = async () => {
+      const mergeItemsWithRemote = (localItems, remoteItems) => {
+        const byId = new Map();
+        (Array.isArray(remoteItems) ? remoteItems : []).forEach((rem) => {
+          if (!rem || !rem.id) return;
+          byId.set(rem.id, { ...rem, updatedAt: getItemUpdatedMs(rem) });
+        });
+
+        let hasLocalNewer = false;
+        (Array.isArray(localItems) ? localItems : []).forEach((loc) => {
+          if (!loc || !loc.id) return;
+          const locTs = getItemUpdatedMs(loc);
+          const rem = byId.get(loc.id);
+          if (!rem) {
+            byId.set(loc.id, { ...loc, updatedAt: locTs });
+            hasLocalNewer = true;
+          } else {
+            const remTs = getItemUpdatedMs(rem);
+            if (locTs > remTs) {
+              byId.set(loc.id, { ...loc, updatedAt: locTs });
+              hasLocalNewer = true;
+            } else {
+              const remImgs = Array.isArray(rem.rawImages) ? rem.rawImages : [];
+              const locImgs = Array.isArray(loc.rawImages) ? loc.rawImages : [];
+              const mergedImgs = remImgs.length > 0 ? remImgs : locImgs;
+              byId.set(loc.id, {
+                ...rem,
+                rawImages: mergedImgs,
+                orderIndex: typeof loc.orderIndex === 'number' ? loc.orderIndex : rem.orderIndex
+              });
+            }
+          }
+        });
+
+        const mergedList = Array.from(byId.values()).sort((a, b) => {
+          const oa = typeof a.orderIndex === 'number' ? a.orderIndex : 0;
+          const ob = typeof b.orderIndex === 'number' ? b.orderIndex : 0;
+          if (oa !== ob) return oa - ob;
+          return getItemUpdatedMs(b) - getItemUpdatedMs(a);
+        });
+
+        return { mergedList, hasLocalNewer };
+      };
+
+      window.pullDataFromGoogleDrive = async (quietIfUnchanged = false) => {
         if (!accessToken) return;
+        if (isDrivePulling || isDriveSyncing) {
+          pullQueued = true;
+          return;
+        }
+        isDrivePulling = true;
+        pullQueued = false;
         try {
-          const fileId = await findSyncFileId();
-          if (!fileId) {
+          const meta = await findSyncFileMeta();
+          if (!meta || !meta.id) {
             await window.pushDataToGoogleDrive(true);
             return;
           }
-          const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+          if (quietIfUnchanged && lastRemoteModified && meta.modifiedTime === lastRemoteModified) {
+            return;
+          }
+          const res = await fetch(`https://www.googleapis.com/drive/v3/files/${meta.id}?alt=media`, {
             headers: { Authorization: `Bearer ${accessToken}` }
           });
           if (res.status === 401) {
@@ -2460,23 +2575,38 @@
           }
           if (!res.ok) return;
           const data = await res.json();
+          lastRemoteModified = meta.modifiedTime || '';
+
           if (data && Array.isArray(data.items)) {
             if (data.items.length === 0 && state.items.length > 0) {
               await window.pushDataToGoogleDrive(true);
-            } else {
-              state.items = data.items;
-              if (typeof ensureOrderIndices === 'function') ensureOrderIndices();
-              if (Array.isArray(data.channels)) {
-                state.channels = data.channels;
-                if (typeof saveChannels === 'function') saveChannels();
-              }
-              if (Array.isArray(data.notes)) {
-                state.notes = data.notes;
-                if (typeof saveNotes === 'function') saveNotes();
-              }
-              if (typeof origSaveLocalForDrive === 'function') origSaveLocalForDrive(true);
-              if (typeof renderAll === 'function') renderAll();
-              if (typeof showToast === 'function') showToast('☁️ Loaded your data from Google Drive!');
+              return;
+            }
+
+            const { mergedList, hasLocalNewer } = mergeItemsWithRemote(state.items, data.items);
+            state.items = mergedList;
+
+            if (Array.isArray(data.channels) && data.channels.length > 0) {
+              state.channels = data.channels;
+              if (typeof saveChannels === 'function') saveChannels();
+            }
+            if (Array.isArray(data.notes) && data.notes.length > 0) {
+              state.notes = data.notes;
+              if (typeof saveNotes === 'function') saveNotes();
+            }
+
+            if (typeof origSaveLocalForDrive === 'function') origSaveLocalForDrive(true);
+            const activeTag = document.activeElement ? document.activeElement.tagName : '';
+            const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+            if (!isTyping && typeof renderAll === 'function') {
+              renderAll();
+            }
+
+            if (hasLocalNewer) {
+              window.pushDataToGoogleDrive(true);
+            }
+            if (!quietIfUnchanged && typeof showToast === 'function') {
+              showToast('☁️ Synced latest data with Google Drive!');
             }
           }
         } catch (err) {
@@ -2484,6 +2614,17 @@
             handleExpiredToken();
           } else {
             console.error('Drive JSON pull failed:', err);
+          }
+        } finally {
+          isDrivePulling = false;
+          if (pushQueued) {
+            pushQueued = false;
+            window.pushDataToGoogleDrive(true);
+          } else if (pullQueued) {
+            pullQueued = false;
+            window.pullDataFromGoogleDrive(true);
+          } else {
+            flushQueuedRefresh();
           }
         }
       };
@@ -2494,21 +2635,21 @@
         if (!window.isGoogleDriveConnected) return;
         clearTimeout(driveSyncTimer);
         if (immediate) window.pushDataToGoogleDrive(true);
-        else driveSyncTimer = setTimeout(() => window.pushDataToGoogleDrive(true), 800);
+        else driveSyncTimer = setTimeout(() => window.pushDataToGoogleDrive(true), 450);
       };
       const origSaveChannelsForDrive = window.saveChannels;
       window.saveChannels = function () {
         if (typeof origSaveChannelsForDrive === 'function') origSaveChannelsForDrive();
         if (!window.isGoogleDriveConnected) return;
         clearTimeout(driveSyncTimer);
-        driveSyncTimer = setTimeout(() => window.pushDataToGoogleDrive(true), 800);
+        driveSyncTimer = setTimeout(() => window.pushDataToGoogleDrive(true), 450);
       };
       const origSaveNotesForDrive = window.saveNotes;
       window.saveNotes = function () {
         if (typeof origSaveNotesForDrive === 'function') origSaveNotesForDrive();
         if (!window.isGoogleDriveConnected) return;
         clearTimeout(driveSyncTimer);
-        driveSyncTimer = setTimeout(() => window.pushDataToGoogleDrive(true), 800);
+        driveSyncTimer = setTimeout(() => window.pushDataToGoogleDrive(true), 450);
       };
 
       window.uploadFileToGoogleDrive = async (file) => {
@@ -2552,14 +2693,36 @@
         }
       };
 
+      const startBackgroundSync = () => {
+        clearInterval(pollInterval);
+        pollInterval = setInterval(() => {
+          if (window.isGoogleDriveConnected && !document.hidden && !isBusyUploadingOrSyncing()) {
+            window.pullDataFromGoogleDrive(true);
+          }
+        }, 25000);
+      };
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && window.isGoogleDriveConnected && !isBusyUploadingOrSyncing()) {
+          window.pullDataFromGoogleDrive(true);
+        }
+      });
+
+      window.addEventListener('focus', () => {
+        if (window.isGoogleDriveConnected && !isBusyUploadingOrSyncing()) {
+          window.pullDataFromGoogleDrive(true);
+        }
+      });
+
       const setDriveConnectedUI = () => {
         window.isGoogleDriveConnected = true;
         updateDriveBtn(true, 'Drive Connected');
         if (syncBtn) {
           syncBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-emerald-400/50 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 flex items-center gap-1.5 hover:opacity-90 transition';
           syncBtn.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Drive Live Sync</span>`;
-          syncBtn.onclick = () => window.pullDataFromGoogleDrive();
+          syncBtn.onclick = () => window.pullDataFromGoogleDrive(false);
         }
+        startBackgroundSync();
       };
 
       const saveDriveToken = (token, expiresInSec = 3500) => {
@@ -2596,7 +2759,7 @@
               saveDriveToken(resp.access_token, expiresIn);
               scheduleSilentRefresh(expiresIn);
               setDriveConnectedUI();
-              window.pushDataToGoogleDrive(true);
+              window.pullDataFromGoogleDrive(true);
             }
           },
           error_callback: () => {
@@ -2611,7 +2774,7 @@
         accessToken = saved.token;
         setDriveConnectedUI();
         scheduleSilentRefresh(saved.remainingSec);
-        window.pullDataFromGoogleDrive();
+        window.pullDataFromGoogleDrive(true);
       }
 
       if (btn) {
