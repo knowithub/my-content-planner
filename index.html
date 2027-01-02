@@ -109,6 +109,42 @@
     </div>
   </div>
 
+  <!-- Expanded Description Editor Modal -->
+  <div id="descEditorModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5">
+    <div class="w-full max-w-4xl max-h-[92vh] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f1628] shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900/70">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-extrabold text-slate-900 dark:text-white">📝 Description Editor</span>
+          <span id="descCharCount" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">0 chars</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="descModalCopyBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100">📋 Copy</button>
+          <button id="descModalBackBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 dark:bg-slate-200 dark:hover:bg-white text-white dark:text-slate-900">← Back / Close</button>
+        </div>
+      </div>
+
+      <!-- Formatting Toolbar -->
+      <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 flex flex-wrap items-center gap-1.5">
+        <button id="fmtBoldBtn" type="button" title="Bold text" class="px-2.5 py-1 rounded-lg text-xs font-black border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white hover:bg-slate-100">B</button>
+        <button id="fmtItalicBtn" type="button" title="Italic text" class="px-2.5 py-1 rounded-lg text-xs italic font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white hover:bg-slate-100">I</button>
+        <button id="fmtUpperBtn" type="button" title="UPPERCASE" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white hover:bg-slate-100">AA</button>
+        <button id="fmtLowerBtn" type="button" title="lowercase" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white hover:bg-slate-100">aa</button>
+        <span class="h-4 w-px bg-slate-300 dark:bg-slate-700 mx-1"></span>
+        <button type="button" data-font-size="h1" class="px-2.5 py-1 rounded-lg text-xs font-extrabold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white hover:bg-slate-100">H1 (Large)</button>
+        <button type="button" data-font-size="h2" class="px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white hover:bg-slate-100">H2 (Medium)</button>
+        <button type="button" data-font-size="h3" class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white hover:bg-slate-100">H3 (Normal)</button>
+      </div>
+
+      <!-- Emoji Row -->
+      <div id="descModalEmojis" class="px-4 py-2 border-b border-slate-200 dark:border-slate-800 flex flex-wrap gap-1 bg-white dark:bg-[#0f1628]"></div>
+
+      <!-- Scrollable Full Editor -->
+      <div class="p-4 flex-1 overflow-y-auto custom-scroll">
+        <textarea id="descModalTextarea" rows="16" placeholder="Write or edit full description here..." class="w-full max-h-[60vh] overflow-y-auto custom-scroll px-4 py-3 rounded-xl text-base font-normal leading-relaxed text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none focus:border-indigo-500 resize-y"></textarea>
+      </div>
+    </div>
+  </div>
+
   <!-- Image Lightbox -->
   <div id="lightboxModal" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
     <div class="absolute top-4 right-4 flex items-center gap-2">
@@ -186,8 +222,8 @@
       calendarMonthOffset: 0,
       calendarCustomFrom: '',
       calendarCustomTo: '',
-      analyticsStatFilter: null, // null | 'ALL' | 'Idea' | 'Script' | 'Ready' | 'Scheduled' | 'Published' | 'performance'
-      pieFilterMode: 'status',   // 'status' | 'format'
+      analyticsStatFilter: null,
+      pieFilterMode: 'status',
       analyticsFrom: '',
       analyticsTo: '',
       analyticsPerf: 'ALL',
@@ -196,7 +232,10 @@
       analyticsSelectedDate: null,
       wsStage: null,
       wsActiveId: null,
-      wsPreviewMode: false
+      wsPreviewMode: false,
+      descFontSize: 'h3', // 'h1' | 'h2' | 'h3'
+      descBold: false,
+      descItalic: false
     };
 
     const $ = (id) => document.getElementById(id);
@@ -361,7 +400,16 @@
       }
     }
 
+    function ensureOrderIndices() {
+      state.items.forEach((it, idx) => {
+        if (typeof it.orderIndex !== 'number') {
+          it.orderIndex = idx;
+        }
+      });
+    }
+
     function saveLocal(immediate = false) {
+      ensureOrderIndices();
       const write = () => {
         idbSaveAllImages(state.items);
         try {
@@ -385,6 +433,7 @@
           if (Array.isArray(parsed)) state.items = parsed;
         }
       } catch (e) {}
+      ensureOrderIndices();
       try {
         const rawCh = localStorage.getItem(CHANNELS_STORAGE_KEY);
         if (rawCh) {
@@ -469,10 +518,13 @@
     }
 
     function createItem(status = 'Idea', title = '') {
+      ensureOrderIndices();
+      const minOrder = state.items.reduce((m, x) => Math.min(m, typeof x.orderIndex === 'number' ? x.orderIndex : 0), 0);
       const now = new Date().toISOString();
       const nowTime = new Date().toTimeString().slice(0, 5);
       const it = {
         id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        orderIndex: minOrder - 1,
         title,
         status: normalizeStatus(status),
         format: FORMATS[0],
@@ -512,6 +564,19 @@
       saveLocal(true);
     }
 
+    // Priority rank: Flagged (0) -> Starred (1) -> Others (2); preserves original orderIndex within each group
+    function sortColumnItemsByPriority(items) {
+      const rank = (it) => (it.flagged ? 0 : (it.starred ? 1 : 2));
+      return [...items].sort((a, b) => {
+        const ra = rank(a);
+        const rb = rank(b);
+        if (ra !== rb) return ra - rb;
+        const oa = typeof a.orderIndex === 'number' ? a.orderIndex : 0;
+        const ob = typeof b.orderIndex === 'number' ? b.orderIndex : 0;
+        return oa - ob;
+      });
+    }
+
     function renderCardHtml(it) {
       const srcs = getImageSrcList(it);
       if (it.status === 'Published') {
@@ -521,7 +586,11 @@
             <div class="p-3 space-y-1.5">
               <div class="flex items-start justify-between gap-2">
                 <div class="text-xs font-extrabold leading-snug line-clamp-2 text-slate-900 dark:text-white flex-1">${escapeHtml(it.title || 'Untitled')}</div>
-                <div class="shrink-0">${it.performance ? getPerfBadge(it.performance) : ''}</div>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${it.flagged ? '<span title="Flagged">🚩</span>' : ''}
+                  ${it.starred ? '<span title="Starred">⭐</span>' : ''}
+                  ${it.performance ? getPerfBadge(it.performance) : ''}
+                </div>
               </div>
               <div class="text-[10px] font-medium text-slate-600 dark:text-slate-400">${formatPublishedDateTime(it)}</div>
             </div>
@@ -549,10 +618,11 @@
     }
 
     function renderBoardView(filtered) {
+      ensureOrderIndices();
       $('boardView').innerHTML = `
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
           ${STAGES.map((st) => {
-            const items = filtered.filter((i) => i.status === st.id);
+            const items = sortColumnItemsByPriority(filtered.filter((i) => i.status === st.id));
             return `
               <div data-col-stage="${st.id}" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-[#0f1628] flex flex-col max-h-[75vh] shadow-sm">
                 <div class="px-3 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
@@ -601,6 +671,117 @@
       });
     }
 
+    // Expanded Description Editor Modal logic
+    function applyDescEditorStyles() {
+      const ta = $('descModalTextarea');
+      if (!ta) return;
+      ta.classList.remove('text-2xl', 'text-lg', 'text-sm', 'text-base', 'font-extrabold', 'font-bold', 'font-normal', 'italic');
+      if (state.descFontSize === 'h1') {
+        ta.classList.add('text-2xl', state.descBold ? 'font-extrabold' : 'font-bold');
+      } else if (state.descFontSize === 'h2') {
+        ta.classList.add('text-lg', state.descBold ? 'font-bold' : 'font-semibold');
+      } else {
+        ta.classList.add('text-base', state.descBold ? 'font-bold' : 'font-normal');
+      }
+      if (state.descItalic) ta.classList.add('italic');
+
+      $('fmtBoldBtn')?.classList.toggle('bg-indigo-600', state.descBold);
+      $('fmtBoldBtn')?.classList.toggle('text-white', state.descBold);
+      $('fmtItalicBtn')?.classList.toggle('bg-indigo-600', state.descItalic);
+      $('fmtItalicBtn')?.classList.toggle('text-white', state.descItalic);
+      $('descEditorModal').querySelectorAll('[data-font-size]').forEach((b) => {
+        const active = b.dataset.fontSize === state.descFontSize;
+        b.classList.toggle('bg-indigo-600', active);
+        b.classList.toggle('text-white', active);
+      });
+      if ($('descCharCount')) {
+        $('descCharCount').textContent = `${ta.value.length} chars`;
+      }
+    }
+
+    function openDescEditorModal(item) {
+      const modal = $('descEditorModal');
+      const ta = $('descModalTextarea');
+      const emojiBar = $('descModalEmojis');
+      if (!modal || !ta || !item) return;
+
+      ta.value = item.roughText || '';
+      applyDescEditorStyles();
+      modal.classList.remove('hidden');
+
+      if (emojiBar) {
+        emojiBar.innerHTML = EMOJIS.map((em) => `<button type="button" data-modal-emoji="${em}" class="px-2 py-1 rounded-lg text-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">${em}</button>`).join('');
+        emojiBar.querySelectorAll('[data-modal-emoji]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const start = ta.selectionStart ?? ta.value.length;
+            const end = ta.selectionEnd ?? ta.value.length;
+            const em = b.dataset.modalEmoji;
+            ta.value = ta.value.slice(0, start) + em + ta.value.slice(end);
+            item.roughText = ta.value;
+            if ($('edRoughText')) $('edRoughText').value = ta.value;
+            saveLocal();
+            applyDescEditorStyles();
+            ta.focus();
+            ta.setSelectionRange(start + em.length, start + em.length);
+          });
+        });
+      }
+
+      ta.oninput = () => {
+        item.roughText = ta.value;
+        if ($('edRoughText')) $('edRoughText').value = ta.value;
+        saveLocal();
+        applyDescEditorStyles();
+      };
+
+      const transformSelectionOrAll = (fn) => {
+        const start = ta.selectionStart ?? 0;
+        const end = ta.selectionEnd ?? 0;
+        if (start !== end) {
+          const next = fn(ta.value.slice(start, end));
+          ta.value = ta.value.slice(0, start) + next + ta.value.slice(end);
+          item.roughText = ta.value;
+          if ($('edRoughText')) $('edRoughText').value = ta.value;
+          saveLocal();
+          applyDescEditorStyles();
+          ta.focus();
+          ta.setSelectionRange(start, start + next.length);
+        } else {
+          ta.value = fn(ta.value);
+          item.roughText = ta.value;
+          if ($('edRoughText')) $('edRoughText').value = ta.value;
+          saveLocal();
+          applyDescEditorStyles();
+          ta.focus();
+        }
+      };
+
+      $('fmtBoldBtn').onclick = () => { state.descBold = !state.descBold; applyDescEditorStyles(); };
+      $('fmtItalicBtn').onclick = () => { state.descItalic = !state.descItalic; applyDescEditorStyles(); };
+      $('fmtUpperBtn').onclick = () => transformSelectionOrAll((s) => s.toUpperCase());
+      $('fmtLowerBtn').onclick = () => transformSelectionOrAll((s) => s.toLowerCase());
+
+      $('descEditorModal').querySelectorAll('[data-font-size]').forEach((b) => {
+        b.onclick = () => {
+          state.descFontSize = b.dataset.fontSize;
+          applyDescEditorStyles();
+        };
+      });
+
+      $('descModalCopyBtn').onclick = () => copyText(ta.value || '');
+      $('descModalBackBtn').onclick = () => {
+        item.roughText = ta.value;
+        if ($('edRoughText')) $('edRoughText').value = ta.value;
+        saveLocal(true);
+        modal.classList.add('hidden');
+        if (item.status === 'Published' && !state.wsPreviewMode) {
+          renderWorkspace();
+        }
+      };
+
+      ta.focus();
+    }
+
     function openWorkspace(stage, itemId) {
       state.wsStage = stage;
       state.wsActiveId = itemId;
@@ -611,6 +792,7 @@
 
     function closeWorkspace() {
       $('workspaceModal').classList.add('hidden');
+      $('descEditorModal')?.classList.add('hidden');
       state.wsActiveId = null;
       state.wsPreviewMode = false;
       renderAll();
@@ -667,8 +849,17 @@
               </div>
               <div>${item.performance ? getPerfBadge(item.performance) : '<span class="text-xs text-slate-500 font-semibold">Unrated</span>'}</div>
             </div>
-            ${item.roughText ? `
-              <div class="p-4 text-sm whitespace-pre-wrap text-slate-800 dark:text-slate-100 leading-relaxed">${escapeHtml(item.roughText)}</div>
+            ${(item.roughText || item.status === 'Published') ? `
+              <div class="p-4 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Description</span>
+                  <div class="flex items-center gap-1.5">
+                    <button id="wsPreviewExpandDescBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-white">✏️ Edit</button>
+                    <button id="wsCopyDescBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100">📋 Copy</button>
+                  </div>
+                </div>
+                ${item.roughText ? `<div class="text-sm whitespace-pre-wrap text-slate-800 dark:text-slate-100 leading-relaxed">${escapeHtml(item.roughText)}</div>` : `<div class="text-xs text-slate-400 italic">No description yet. Click ✏️ Edit to add text.</div>`}
+              </div>
             ` : ''}
             ${item.thumbnailText ? `
               <div class="mx-4 mb-4 p-3 rounded-xl bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/30">
@@ -699,7 +890,7 @@
               </div>
               <div class="flex items-center gap-1.5">
                 ${imgs.length ? `<button id="wsSaveImgBtn" class="px-3 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">⬇ Save Image</button>` : ''}
-                <button id="wsCopyDescBtn" class="px-3 py-1 rounded-lg text-xs font-bold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 text-slate-900 dark:text-white">📋 Copy Text</button>
+                <button id="wsCopyDescFooterBtn" class="px-3 py-1 rounded-lg text-xs font-bold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 text-slate-900 dark:text-white">📋 Copy Text</button>
               </div>
             </div>
           </div>
@@ -714,8 +905,10 @@
         $('wsBody').querySelectorAll('[data-preview-img]').forEach((im) => {
           im.addEventListener('click', () => openLightbox(im.dataset.previewImg));
         });
+        $('wsPreviewExpandDescBtn')?.addEventListener('click', () => openDescEditorModal(item));
         $('wsSaveImgBtn')?.addEventListener('click', () => downloadOriginalImage(imgs[0], item.title));
         $('wsCopyDescBtn')?.addEventListener('click', () => copyText(item.roughText || item.title || ''));
+        $('wsCopyDescFooterBtn')?.addEventListener('click', () => copyText(item.roughText || item.title || ''));
         $('wsDeleteBtn')?.addEventListener('click', () => { item.deletedAt = new Date().toISOString(); saveLocal(true); closeWorkspace(); });
         $('wsPrevStage')?.addEventListener('click', () => { moveItemToStage(item.id, prevSt.id); renderWorkspace(); });
         return;
@@ -745,7 +938,10 @@
             <div>
               <div class="flex items-center justify-between mb-1">
                 <label class="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">Rough Text News / Description</label>
-                <button id="edCopyDescBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100">📋 Copy</button>
+                <div class="flex items-center gap-1.5">
+                  <button id="edExpandDescBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-white">✏️ Edit</button>
+                  <button id="edCopyDescBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100">📋 Copy</button>
+                </div>
               </div>
               <div class="flex flex-wrap gap-1 mb-1.5">
                 ${EMOJIS.map((em) => `<button type="button" data-emoji="${em}" class="px-2 py-1 rounded-lg text-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">${em}</button>`).join('')}
@@ -883,6 +1079,7 @@
 
       $('edTitle').addEventListener('input', (e) => { item.title = e.target.value; saveLocal(); });
       $('edRoughText').addEventListener('input', (e) => { item.roughText = e.target.value; saveLocal(); });
+      $('edExpandDescBtn').addEventListener('click', () => openDescEditorModal(item));
       $('edCopyDescBtn').addEventListener('click', () => copyText(item.roughText || ''));
       $('wsBody').querySelectorAll('[data-emoji]').forEach((b) => {
         b.addEventListener('click', () => {
@@ -1218,7 +1415,6 @@
         };
       }
 
-      // Default: 'week'
       const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + state.calendarWeekOffset * 7);
       const days = [];
       for (let i = 0; i < 7; i++) {
@@ -1919,7 +2115,7 @@
       reader.onload = () => {
         try {
           const parsed = JSON.parse(reader.result);
-          if (Array.isArray(parsed)) { state.items = parsed; saveLocal(true); renderAll(); showToast('Imported backup!'); }
+          if (Array.isArray(parsed)) { state.items = parsed; ensureOrderIndices(); saveLocal(true); renderAll(); showToast('Imported backup!'); }
         } catch (err) { showToast('Invalid JSON file'); }
       };
       reader.readAsText(f);
@@ -2269,6 +2465,7 @@
               await window.pushDataToGoogleDrive(true);
             } else {
               state.items = data.items;
+              if (typeof ensureOrderIndices === 'function') ensureOrderIndices();
               if (Array.isArray(data.channels)) {
                 state.channels = data.channels;
                 if (typeof saveChannels === 'function') saveChannels();
