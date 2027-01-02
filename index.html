@@ -181,6 +181,7 @@
       search: '',
       analyticsSubView: 'calendar', // 'calendar' | 'notepad'
       calendarRangeMode: 'week',  // 'today' | 'week' | 'month' | 'customize'
+      calendarRangePopoverOpen: false,
       calendarWeekOffset: 0,
       calendarMonthOffset: 0,
       calendarCustomFrom: '',
@@ -767,21 +768,16 @@
                 <label class="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">🔗 Source Links (${allSourceLinks.length} / 10)</label>
                 <button id="edAddSourceLinkBtn" type="button" ${allSourceLinks.length >= 10 ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${allSourceLinks.length >= 10 ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700 text-white'}">+ Add Link</button>
               </div>
-              <div id="edSourceLinksContainer" class="space-y-2">
+              <div id="edSourceLinksContainer" class="space-y-1.5">
                 ${allSourceLinks.length ? allSourceLinks.map((lnk, idx) => {
                   const trimmed = String(lnk || '').trim();
                   const openUrl = normalizeChannelUrl(trimmed);
                   return `
-                    <div class="space-y-1">
-                      <div class="flex items-center gap-1.5">
-                        <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 w-5 text-right shrink-0">${idx + 1}.</span>
-                        <input type="url" data-source-idx="${idx}" value="${escapeHtml(lnk)}" placeholder="https://..." class="flex-1 px-3 py-1.5 rounded-lg text-xs text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none focus:border-indigo-500" />
-                        <a href="${escapeHtml(openUrl || '#')}" data-open-source="${idx}" target="_blank" rel="noopener noreferrer" title="Open link" class="px-2 py-1.5 rounded-lg text-xs font-bold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 ${trimmed ? '' : 'opacity-40 pointer-events-none'}">↗</a>
-                        <button type="button" data-del-source="${idx}" title="Remove link" class="px-2 py-1.5 rounded-lg text-xs font-bold bg-rose-100 hover:bg-rose-200 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300">×</button>
-                      </div>
-                      <div data-clickable-source="${idx}" class="pl-6 text-[11px] ${trimmed ? '' : 'hidden'}">
-                        <a href="${escapeHtml(openUrl || '#')}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 dark:text-indigo-400 underline break-all hover:opacity-80">${escapeHtml(trimmed)}</a>
-                      </div>
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 w-5 text-right shrink-0">${idx + 1}.</span>
+                      <input type="url" data-source-idx="${idx}" value="${escapeHtml(lnk)}" placeholder="https://..." class="flex-1 px-3 py-1.5 rounded-lg text-xs text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none focus:border-indigo-500" />
+                      <a href="${escapeHtml(openUrl || '#')}" data-open-source="${idx}" target="_blank" rel="noopener noreferrer" title="Open link" class="px-2 py-1.5 rounded-lg text-xs font-bold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 ${trimmed ? '' : 'opacity-40 pointer-events-none'}">↗</a>
+                      <button type="button" data-del-source="${idx}" title="Remove link" class="px-2 py-1.5 rounded-lg text-xs font-bold bg-rose-100 hover:bg-rose-200 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300">×</button>
                     </div>
                   `;
                 }).join('') : `<div class="text-xs text-slate-500 dark:text-slate-400">No source links added yet. Click <b>+ Add Link</b> to add up to 10 links.</div>`}
@@ -940,15 +936,6 @@
             openBtn.href = href || '#';
             openBtn.classList.toggle('opacity-40', !val);
             openBtn.classList.toggle('pointer-events-none', !val);
-          }
-          const clickRow = $('wsBody').querySelector(`[data-clickable-source="${idx}"]`);
-          if (clickRow) {
-            clickRow.classList.toggle('hidden', !val);
-            const anchor = clickRow.querySelector('a');
-            if (anchor) {
-              anchor.href = href || '#';
-              anchor.textContent = val;
-            }
           }
           saveLocal();
         });
