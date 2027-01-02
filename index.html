@@ -124,6 +124,7 @@
   <script>
     const STORAGE_KEY = 'mc_content_planner_v2';
     const CHANNELS_STORAGE_KEY = 'mc_content_planner_channels_v1';
+    const NOTES_STORAGE_KEY = 'mc_content_planner_notes_v1';
     const CHANNEL_ICONS = [
       { id: 'youtube', label: '▶️ YouTube', icon: '▶️', color: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-500/20 dark:text-red-300 dark:border-red-500/30' },
       { id: 'instagram', label: '📸 Instagram', icon: '📸', color: 'bg-pink-100 text-pink-700 border-pink-200 dark:bg-pink-500/20 dark:text-pink-300 dark:border-pink-500/30' },
@@ -155,6 +156,10 @@
       'Local Kerala',
       'Offbeat / Funny News'
     ];
+    const FORMAT_COLORS = [
+      '#6366f1', '#ec4899', '#10b981', '#0ea5e9', '#f59e0b',
+      '#8b5cf6', '#ef4444', '#14b8a6', '#f97316'
+    ];
     const PLATFORMS = ['Facebook', 'Instagram', 'Threads', 'YouTube Shorts', 'X (Yet to start)'];
     const PERF_LEVELS = [
       { id: 'top', label: '🏆 Top', cls: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30' },
@@ -167,14 +172,21 @@
     const state = {
       items: [],
       channels: [],
+      notes: [],
+      activeNoteId: null,
       channelFilterIcon: 'ALL',
       channelEditingId: null,
       view: 'board',
       boardPlatform: 'ALL',
       search: '',
-      analyticsSubView: 'timeline', // 'timeline' | 'calendar'
+      analyticsSubView: 'calendar', // 'calendar' | 'notepad'
+      calendarRangeMode: 'week',  // 'today' | 'week' | 'month' | 'customize'
       calendarWeekOffset: 0,
-      analyticsPeriod: 'day',
+      calendarMonthOffset: 0,
+      calendarCustomFrom: '',
+      calendarCustomTo: '',
+      analyticsStatFilter: null, // null | 'ALL' | 'Idea' | 'Script' | 'Ready' | 'Scheduled' | 'Published' | 'performance'
+      pieFilterMode: 'status',   // 'status' | 'format'
       analyticsFrom: '',
       analyticsTo: '',
       analyticsPerf: 'ALL',
@@ -379,11 +391,27 @@
           if (Array.isArray(parsedCh)) state.channels = parsedCh;
         }
       } catch (e) {}
+      try {
+        const rawNotes = localStorage.getItem(NOTES_STORAGE_KEY);
+        if (rawNotes) {
+          const parsedNotes = JSON.parse(rawNotes);
+          if (Array.isArray(parsedNotes)) state.notes = parsedNotes;
+        }
+      } catch (e) {}
+      if (!state.activeNoteId && state.notes.length > 0) {
+        state.activeNoteId = state.notes[0].id;
+      }
     }
 
     function saveChannels() {
       try {
         localStorage.setItem(CHANNELS_STORAGE_KEY, JSON.stringify(state.channels));
+      } catch (e) {}
+    }
+
+    function saveNotes() {
+      try {
+        localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(state.notes));
       } catch (e) {}
     }
 
@@ -1122,18 +1150,6 @@
       document.body.removeChild(ta);
     }
 
-    function getPeriodKeyAndLabel(dateStr, period) {
-      if (!dateStr) return { key: '0000', label: 'No Date' };
-      if (period === 'day') return { key: dateStr, label: formatDateWithDay(dateStr) };
-      if (period === 'month') return { key: dateStr.slice(0, 7), label: dateStr.slice(0, 7) };
-      if (period === 'year') return { key: dateStr.slice(0, 4), label: dateStr.slice(0, 4) };
-      const d = new Date(dateStr + 'T00:00:00');
-      const start = new Date(d);
-      start.setDate(d.getDate() - d.getDay());
-      const key = start.toISOString().slice(0, 10);
-      return { key, label: `Week of ${key}` };
-    }
-
     function toIsoDateLocal(dt) {
       const y = dt.getFullYear();
       const m = String(dt.getMonth() + 1).padStart(2, '0');
@@ -1141,9 +1157,82 @@
       return `${y}-${m}-${d}`;
     }
 
-    function getWeekDays(weekOffset = 0) {
+    function buildCalendarDays() {
       const now = new Date();
-      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + weekOffset * 7);
+      const todayIso = toIsoDateLocal(now);
+
+      if (state.calendarRangeMode === 'today') {
+        const d = now;
+        return {
+          days: [{
+            iso: todayIso,
+            dayShort: d.toLocaleDateString('en-US', { weekday: 'short' }),
+            dayNum: d.getDate(),
+            monthShort: d.toLocaleDateString('en-US', { month: 'short' }),
+            year: d.getFullYear()
+          }],
+          label: `Today • ${formatDateWithDay(todayIso)}`,
+          colsClass: 'grid-cols-1 min-w-[280px]'
+        };
+      }
+
+      if (state.calendarRangeMode === 'month') {
+        const firstOfMonth = new Date(now.getFullYear(), now.getMonth() + state.calendarMonthOffset, 1);
+        const lastOfMonth = new Date(now.getFullYear(), now.getMonth() + state.calendarMonthOffset + 1, 0);
+        const days = [];
+        for (let day = 1; day <= lastOfMonth.getDate(); day++) {
+          const d = new Date(firstOfMonth.getFullYear(), firstOfMonth.getMonth(), day);
+          days.push({
+            iso: toIsoDateLocal(d),
+            dayShort: d.toLocaleDateString('en-US', { weekday: 'short' }),
+            dayNum: d.getDate(),
+            monthShort: d.toLocaleDateString('en-US', { month: 'short' }),
+            year: d.getFullYear()
+          });
+        }
+        const monthTitle = firstOfMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        return {
+          days,
+          label: monthTitle,
+          colsClass: 'grid-cols-7 min-w-[880px]'
+        };
+      }
+
+      if (state.calendarRangeMode === 'customize') {
+        const fromStr = state.calendarCustomFrom || todayIso;
+        const toStr = state.calendarCustomTo || fromStr;
+        const start = new Date(fromStr + 'T00:00:00');
+        const end = new Date(toStr + 'T00:00:00');
+        if (isNaN(start) || isNaN(end) || start > end) {
+          return {
+            days: [],
+            label: 'Custom Range',
+            colsClass: 'grid-cols-1 min-w-[280px]'
+          };
+        }
+        const days = [];
+        const cursor = new Date(start);
+        let guard = 0;
+        while (cursor <= end && guard < 93) {
+          days.push({
+            iso: toIsoDateLocal(cursor),
+            dayShort: cursor.toLocaleDateString('en-US', { weekday: 'short' }),
+            dayNum: cursor.getDate(),
+            monthShort: cursor.toLocaleDateString('en-US', { month: 'short' }),
+            year: cursor.getFullYear()
+          });
+          cursor.setDate(cursor.getDate() + 1);
+          guard++;
+        }
+        return {
+          days,
+          label: `${fromStr} → ${toStr} (${days.length}d)`,
+          colsClass: days.length <= 3 ? `grid-cols-${Math.max(1, days.length)} min-w-[540px]` : 'grid-cols-7 min-w-[880px]'
+        };
+      }
+
+      // Default: 'week'
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + state.calendarWeekOffset * 7);
       const days = [];
       for (let i = 0; i < 7; i++) {
         const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
@@ -1155,7 +1244,16 @@
           year: d.getFullYear()
         });
       }
-      return days;
+      const firstDay = days[0];
+      const lastDay = days[6];
+      const weekRangeLabel = firstDay.monthShort === lastDay.monthShort
+        ? `${firstDay.dayNum}–${lastDay.dayNum} ${firstDay.monthShort} ${firstDay.year}`
+        : `${firstDay.dayNum} ${firstDay.monthShort} – ${lastDay.dayNum} ${lastDay.monthShort} ${lastDay.year}`;
+      return {
+        days,
+        label: weekRangeLabel,
+        colsClass: 'grid-cols-7 min-w-[880px]'
+      };
     }
 
     function formatShortTime(timeStr) {
@@ -1167,60 +1265,105 @@
       return dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     }
 
+    function buildPieSvg(slices) {
+      const total = slices.reduce((sum, s) => sum + s.value, 0);
+      if (total <= 0) {
+        return `
+          <div class="w-44 h-44 rounded-full border-4 border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center text-xs font-bold text-slate-400">
+            No Data
+          </div>
+        `;
+      }
+      let currentAngle = 0;
+      const paths = slices.filter((s) => s.value > 0).map((s) => {
+        const frac = s.value / total;
+        const startAngle = currentAngle;
+        const endAngle = currentAngle + frac * 360;
+        currentAngle = endAngle;
+
+        if (frac >= 0.9999) {
+          return `<circle cx="100" cy="100" r="84" fill="${s.color}"><title>${escapeHtml(s.label)}: ${s.value}</title></circle>`;
+        }
+
+        const toRad = (deg) => ((deg - 90) * Math.PI) / 180;
+        const x1 = 100 + 84 * Math.cos(toRad(startAngle));
+        const y1 = 100 + 84 * Math.sin(toRad(startAngle));
+        const x2 = 100 + 84 * Math.cos(toRad(endAngle));
+        const y2 = 100 + 84 * Math.sin(toRad(endAngle));
+        const largeArc = frac > 0.5 ? 1 : 0;
+        return `<path d="M 100 100 L ${x1.toFixed(2)} ${y1.toFixed(2)} A 84 84 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${s.color}" stroke="#ffffff" stroke-width="1.5"><title>${escapeHtml(s.label)}: ${s.value} (${Math.round(frac * 100)}%)</title></path>`;
+      }).join('');
+
+      return `
+        <svg viewBox="0 0 200 200" class="w-44 h-44 shrink-0 drop-shadow-sm">
+          ${paths}
+        </svg>
+      `;
+    }
+
+    function getItemsForStatFilter(anItems, statKey) {
+      if (statKey === 'ALL') return anItems;
+      if (statKey === 'performance') {
+        return anItems.filter((i) => i.status === 'Published' && (i.performance === 'top' || i.performance === 'high'));
+      }
+      return anItems.filter((i) => i.status === statKey);
+    }
+
     function renderAnalyticsView(filtered) {
       const nowStr = new Date().toLocaleString([], { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const anItems = filtered;
 
-      const anItems = filtered.filter((it) => {
-        if (state.analyticsFrom && (it.date || '') < state.analyticsFrom) return false;
-        if (state.analyticsTo && (it.date || '') > state.analyticsTo) return false;
-        if (state.analyticsFormat !== 'ALL' && it.format !== state.analyticsFormat) return false;
-        if (state.analyticsType === 'YT Shorts') {
-          if (!(it.platforms || []).includes('YouTube Shorts')) return false;
-        } else if (state.analyticsType !== 'ALL' && it.contentType !== state.analyticsType) {
-          return false;
-        }
-        if (state.analyticsPerf === 'unrated') {
-          if (it.performance) return false;
-        } else if (state.analyticsPerf !== 'ALL') {
-          if (it.performance !== state.analyticsPerf) return false;
-        }
-        return true;
-      });
-
-      const publishedOnly = anItems.filter((i) => i.status === 'Published');
-      const scheduledOnly = anItems.filter((i) => i.status === 'Scheduled');
-      const perfCounts = {
-        top: publishedOnly.filter((i) => i.performance === 'top').length,
-        high: publishedOnly.filter((i) => i.performance === 'high').length,
-        medium: publishedOnly.filter((i) => i.performance === 'medium').length,
-        low: publishedOnly.filter((i) => i.performance === 'low').length,
-        unrated: publishedOnly.filter((i) => !i.performance).length
+      const counts = {
+        total: anItems.length,
+        Idea: anItems.filter((i) => i.status === 'Idea').length,
+        Script: anItems.filter((i) => i.status === 'Script').length,
+        Ready: anItems.filter((i) => i.status === 'Ready').length,
+        Scheduled: anItems.filter((i) => i.status === 'Scheduled').length,
+        Published: anItems.filter((i) => i.status === 'Published').length,
+        performance: anItems.filter((i) => i.status === 'Published' && (i.performance === 'top' || i.performance === 'high')).length
       };
 
-      const pubRate = anItems.length ? Math.round((publishedOnly.length / anItems.length) * 100) : 0;
+      const statCards = [
+        { key: 'ALL', label: 'Total Items', value: counts.total, cls: 'text-slate-900 dark:text-white' },
+        { key: 'Idea', label: 'Idea', value: counts.Idea, cls: 'text-amber-600 dark:text-amber-400' },
+        { key: 'Script', label: 'Script', value: counts.Script, cls: 'text-sky-600 dark:text-sky-400' },
+        { key: 'Ready', label: 'Ready', value: counts.Ready, cls: 'text-emerald-600 dark:text-emerald-400' },
+        { key: 'Scheduled', label: 'Scheduled', value: counts.Scheduled, cls: 'text-purple-600 dark:text-purple-400' },
+        { key: 'Published', label: 'Published', value: counts.Published, cls: 'text-indigo-600 dark:text-indigo-400' },
+        { key: 'performance', label: 'Performance', value: counts.performance, cls: 'text-amber-500 dark:text-amber-300' }
+      ];
 
-      // Calendar view only shows Scheduled & Published items, reflecting live status changes
+      // Calendar only shows Scheduled & Published items, reflecting live status changes
       const calendarEligible = anItems.filter((it) => it.status === 'Published' || it.status === 'Scheduled');
-      const weekDays = getWeekDays(state.calendarWeekOffset);
+      const calData = buildCalendarDays();
       const todayIso = toIsoDateLocal(new Date());
-      const firstDay = weekDays[0];
-      const lastDay = weekDays[6];
-      const weekRangeLabel = firstDay.monthShort === lastDay.monthShort
-        ? `${firstDay.dayNum}–${lastDay.dayNum} ${lastDay.monthShort} ${lastDay.year}`
-        : `${firstDay.dayNum} ${firstDay.monthShort} – ${lastDay.dayNum} ${lastDay.monthShort} ${lastDay.year}`;
 
-      const groups = {};
-      anItems.forEach((it) => {
-        const { key, label } = getPeriodKeyAndLabel(it.date, state.analyticsPeriod);
-        if (!groups[key]) groups[key] = { key, label, Idea: 0, Script: 0, Ready: 0, Scheduled: 0, Published: 0, total: 0 };
-        groups[key][it.status] = (groups[key][it.status] || 0) + 1;
-        groups[key].total += 1;
-      });
-      const rows = Object.values(groups).sort((a, b) => b.key.localeCompare(a.key));
-      const maxTotal = Math.max(1, ...rows.map((r) => r.total));
+      // Pie Chart data (Status Board vs Format)
+      const pieTotal = Math.max(1, anItems.length);
+      const pieSlices = state.pieFilterMode === 'format'
+        ? FORMATS.map((fmt, idx) => ({
+          label: fmt,
+          value: anItems.filter((i) => i.format === fmt).length,
+          color: FORMAT_COLORS[idx % FORMAT_COLORS.length]
+        }))
+        : STAGES.map((st) => ({
+          label: st.label,
+          value: anItems.filter((i) => i.status === st.id).length,
+          color: st.color
+        }));
+
+      const selectedStatItems = state.analyticsStatFilter
+        ? getItemsForStatFilter(anItems, state.analyticsStatFilter)
+        : [];
+      const activeStatMeta = statCards.find((s) => s.key === state.analyticsStatFilter);
+
+      // Notepad notes
+      if (!state.activeNoteId && state.notes.length > 0) state.activeNoteId = state.notes[0].id;
+      const activeNote = state.notes.find((n) => n.id === state.activeNoteId) || null;
 
       $('analyticsView').innerHTML = `
         <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1628] p-4 space-y-4 shadow-sm">
+          <!-- Top Bar -->
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">📊 Content & Performance Analytics</h2>
@@ -1228,76 +1371,157 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-900 p-1 gap-1 border border-slate-200 dark:border-slate-800">
-                <button id="anSubTimelineBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold transition ${state.analyticsSubView === 'timeline' ? 'bg-indigo-600 text-white' : 'text-slate-700 dark:text-slate-400'}">📈 Timeline</button>
                 <button id="anSubCalendarBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold transition ${state.analyticsSubView === 'calendar' ? 'bg-indigo-600 text-white' : 'text-slate-700 dark:text-slate-400'}">📅 Calendar</button>
+                <button id="anSubNotepadBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold transition ${state.analyticsSubView === 'notepad' ? 'bg-indigo-600 text-white' : 'text-slate-700 dark:text-slate-400'}">📝 Notepad</button>
               </div>
-              ${state.analyticsSubView === 'timeline' ? `
-                <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-900 p-1 gap-1">
-                  ${['day','week','month','year'].map((p) => `
-                    <button data-an-period="${p}" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold capitalize transition ${state.analyticsPeriod === p ? 'bg-indigo-600 text-white' : 'text-slate-700 dark:text-slate-400'}">${p}</button>
-                  `).join('')}
-                </div>
-              ` : ''}
               <button id="anBackBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-900 dark:text-white bg-slate-200 hover:bg-slate-300 dark:bg-slate-800">← Back to Board</button>
             </div>
           </div>
 
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
-              <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Total Items</div>
-              <div class="text-lg font-black text-slate-900 dark:text-white">${anItems.length}</div>
-            </div>
-            <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
-              <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Published</div>
-              <div class="text-lg font-black text-emerald-600 dark:text-emerald-400">${publishedOnly.length} (${pubRate}%)</div>
-            </div>
-            <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
-              <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Scheduled</div>
-              <div class="text-lg font-black text-purple-600 dark:text-purple-400">${scheduledOnly.length}</div>
-            </div>
-            <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
-              <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Top / High</div>
-              <div class="text-lg font-black text-amber-600 dark:text-amber-400">${perfCounts.top + perfCounts.high}</div>
-            </div>
+          <!-- Clickable Summary Stat Tiles -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+            ${statCards.map((sc) => {
+              const isSelected = state.analyticsStatFilter === sc.key;
+              return `
+                <button type="button" data-stat-filter="${sc.key}" class="text-left p-3 rounded-xl border transition shadow-sm ${isSelected ? 'border-indigo-600 ring-2 ring-indigo-500/40 bg-indigo-50/60 dark:bg-indigo-500/15' : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 hover:border-indigo-400'}">
+                  <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">${escapeHtml(sc.label)}</div>
+                  <div class="text-lg font-black ${sc.cls}">${sc.value}</div>
+                </button>
+              `;
+            }).join('')}
           </div>
 
-          ${state.analyticsSubView === 'calendar' ? `
+          <!-- Fixed-Height Scrollable List When a Stat Tile is Clicked -->
+          ${activeStatMeta ? `
+            <div class="rounded-2xl border border-indigo-300 dark:border-indigo-500/40 bg-indigo-50/40 dark:bg-indigo-500/10 p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-xs font-extrabold text-slate-900 dark:text-white">
+                  📋 ${escapeHtml(activeStatMeta.label)} (${selectedStatItems.length})
+                </div>
+                <button id="closeStatListBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100">✕ Close List</button>
+              </div>
+              <div class="max-h-72 overflow-y-auto custom-scroll space-y-1.5 pr-1">
+                ${selectedStatItems.length ? selectedStatItems.map((it) => {
+                  const st = getStageMeta(it.status);
+                  return `
+                    <div data-stat-open-id="${it.id}" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192e] hover:border-indigo-500 cursor-pointer flex items-center justify-between gap-2 transition">
+                      <div class="min-w-0 flex-1">
+                        <div class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(it.title || 'Untitled')}</div>
+                        <div class="text-[10px] font-medium text-slate-500 dark:text-slate-400">${formatDateWithDay(it.date)} • ${escapeHtml(it.format || '')}</div>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        ${it.performance ? getPerfBadge(it.performance) : ''}
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">
+                          <span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>${st.label}
+                        </span>
+                      </div>
+                    </div>
+                  `;
+                }).join('') : `<div class="text-center text-xs text-slate-500 dark:text-slate-400 py-6">No items in ${escapeHtml(activeStatMeta.label)}.</div>`}
+              </div>
+            </div>
+          ` : ''}
+
+          ${state.analyticsSubView === 'notepad' ? `
+            <!-- Notepad View -->
+            <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-3.5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">📝 Planner Notepad (${state.notes.length})</h3>
+                  <p class="text-[11px] text-slate-600 dark:text-slate-400">Jot down quick news angles, hooks, or notes with your wife.</p>
+                </div>
+                <button id="addNoteBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">+ New Note</button>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div class="space-y-1.5 max-h-80 overflow-y-auto custom-scroll pr-1">
+                  ${state.notes.length ? state.notes.map((n) => `
+                    <button type="button" data-select-note="${n.id}" class="w-full text-left p-2.5 rounded-xl border transition ${n.id === activeNote?.id ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-500/15' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192e] hover:border-indigo-400'}">
+                      <div class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(n.title || 'Untitled Note')}</div>
+                      <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml((n.body || '').replace(/\n+/g, ' ') || 'Empty note')}</div>
+                    </button>
+                  `).join('') : `<div class="p-6 text-center text-xs text-slate-500 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl">No notes yet. Click <b>+ New Note</b>.</div>`}
+                </div>
+
+                <div class="md:col-span-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192e] p-3 space-y-2.5">
+                  ${activeNote ? `
+                    <div class="flex items-center gap-2">
+                      <input id="noteTitleInput" type="text" value="${escapeHtml(activeNote.title || '')}" placeholder="Note title..." class="flex-1 px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none focus:border-indigo-500" />
+                      <button id="deleteNoteBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15">🗑️</button>
+                    </div>
+                    <textarea id="noteBodyInput" rows="9" placeholder="Write your notes here..." class="w-full px-3 py-2 rounded-xl text-xs leading-relaxed text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 outline-none focus:border-indigo-500">${escapeHtml(activeNote.body || '')}</textarea>
+                  ` : `<div class="text-center text-xs text-slate-500 py-12">Select or create a note on the left.</div>`}
+                </div>
+              </div>
+            </div>
+          ` : `
+            <!-- Calendar View (Today / Week / Month / Customize) -->
             <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/30 p-3 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex flex-wrap items-center gap-2">
-                  <button id="calPrevWeekBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700">◀</button>
-                  <button id="calTodayBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700">Today</button>
-                  <button id="calNextWeekBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700">▶</button>
-                  <span class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white ml-1">${escapeHtml(weekRangeLabel)}</span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${[
+                    { id: 'today', label: 'Today' },
+                    { id: 'week', label: 'Week' },
+                    { id: 'month', label: 'Month' },
+                    { id: 'customize', label: 'Customize' }
+                  ].map((m) => `
+                    <button type="button" data-cal-mode="${m.id}" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${state.calendarRangeMode === m.id ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700'}">${m.label}</button>
+                  `).join('')}
+
+                  ${(state.calendarRangeMode === 'week' || state.calendarRangeMode === 'month') ? `
+                    <div class="inline-flex items-center gap-1 ml-1">
+                      <button id="calPrevBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100">◀</button>
+                      <button id="calResetNowBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100">Now</button>
+                      <button id="calNextBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-100">▶</button>
+                    </div>
+                  ` : ''}
+
+                  <span class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white ml-1.5">${escapeHtml(calData.label)}</span>
                 </div>
+
                 <div class="flex items-center gap-3 text-[11px] font-bold">
                   <span class="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Published (${calendarEligible.filter((x) => x.status === 'Published').length})</span>
                   <span class="inline-flex items-center gap-1.5 text-purple-700 dark:text-purple-300"><span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span>Scheduled (${calendarEligible.filter((x) => x.status === 'Scheduled').length})</span>
                 </div>
               </div>
 
+              ${state.calendarRangeMode === 'customize' ? `
+                <div class="flex flex-wrap items-end gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192e]">
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">From</label>
+                    <input id="calCustomFromInput" type="date" value="${escapeHtml(state.calendarCustomFrom || todayIso)}" class="px-2.5 py-1.5 rounded-lg text-xs text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">To</label>
+                    <input id="calCustomToInput" type="date" value="${escapeHtml(state.calendarCustomTo || state.calendarCustomFrom || todayIso)}" class="px-2.5 py-1.5 rounded-lg text-xs text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700" />
+                  </div>
+                  <button id="calApplyCustomBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">Apply</button>
+                </div>
+              ` : ''}
+
               <div class="overflow-x-auto custom-scroll pb-1">
-                <div class="min-w-[880px] grid grid-cols-7 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192e]">
-                  ${weekDays.map((day) => {
+                <div class="${calData.colsClass} grid rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192e]">
+                  ${calData.days.map((day) => {
                     const dayItems = calendarEligible
                       .filter((it) => it.date === day.iso)
                       .sort((a, b) => String(a.time || '00:00').localeCompare(String(b.time || '00:00')));
                     const isToday = day.iso === todayIso;
                     return `
-                      <div class="border-r last:border-r-0 border-slate-200 dark:border-slate-800 min-h-[280px] flex flex-col ${isToday ? 'bg-indigo-50/40 dark:bg-indigo-500/5' : ''}">
+                      <div class="border-r last:border-r-0 border-b border-slate-200 dark:border-slate-800 min-h-[240px] flex flex-col ${isToday ? 'bg-indigo-50/40 dark:bg-indigo-500/5' : ''}">
                         <div class="px-2.5 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between ${isToday ? 'bg-indigo-600 text-white' : 'bg-slate-50 dark:bg-slate-900/70 text-slate-800 dark:text-slate-200'}">
                           <span class="text-[11px] font-extrabold uppercase">${day.dayShort}</span>
                           <span class="text-xs font-black">${day.dayNum} ${day.monthShort}</span>
                         </div>
-                        <div class="p-2 space-y-2 flex-1">
-                          ${dayItems.length ? dayItems.map((it) => {
+                        <div class="p-2 flex-1">
+                          ${dayItems.length ? dayItems.map((it, idx) => {
                             const isPub = it.status === 'Published';
                             const imgs = getImageSrcList(it);
                             const thumb = imgs.length ? imgs[0] : '';
                             const timeLabel = formatShortTime(it.time);
+                            const stackOffsetCls = idx > 0 ? 'mt-5 relative z-10' : '';
                             return `
-                              <div data-cal-item-id="${it.id}" class="rounded-xl border ${isPub ? 'border-emerald-300/80 dark:border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-500/10' : 'border-purple-300/80 dark:border-purple-500/40 bg-purple-50/40 dark:bg-purple-500/10'} overflow-hidden cursor-pointer hover:ring-2 hover:ring-indigo-500/50 transition shadow-sm">
-                                ${thumb ? `<img src="${thumb}" alt="" class="w-full h-20 object-cover bg-slate-200 dark:bg-slate-800" />` : ''}
+                              <div data-cal-item-id="${it.id}" class="${stackOffsetCls} rounded-xl border-2 ${isPub ? 'border-emerald-400 dark:border-emerald-500/60 bg-white dark:bg-[#162038]' : 'border-purple-400 dark:border-purple-500/60 bg-white dark:bg-[#1b1636]'} overflow-hidden cursor-pointer hover:ring-2 hover:ring-indigo-500/60 transition shadow-md">
+                                ${thumb ? `<img src="${thumb}" alt="" class="w-full h-24 object-cover bg-slate-200 dark:bg-slate-800" />` : ''}
                                 <div class="p-2 space-y-1">
                                   <div class="flex items-center justify-between gap-1">
                                     <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${isPub ? 'bg-emerald-600 text-white' : 'bg-purple-600 text-white'}">
@@ -1318,38 +1542,161 @@
                 </div>
               </div>
             </div>
-          ` : `
-            <div class="space-y-2">
-              ${rows.map((r) => `
-                <div class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 flex flex-wrap items-center justify-between gap-2">
-                  <span class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(r.label)}</span>
-                  <div class="flex items-center gap-2 flex-1 max-w-xs">
-                    <div class="h-2 flex-1 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                      <div class="h-full bg-indigo-600 rounded-full" style="width: ${Math.round((r.total / maxTotal) * 100)}%"></div>
-                    </div>
-                    <span class="text-[11px] font-bold text-slate-700 dark:text-slate-300">${r.total}</span>
-                  </div>
-                </div>
-              `).join('') || '<div class="text-center text-xs text-slate-500 py-6">No matching items.</div>'}
-            </div>
           `}
+
+          <!-- Pie Chart Section (Status Board Pie Chart vs Format Pie Chart) -->
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900 dark:text-white">🥧 Distribution Pie Chart</h3>
+                <p class="text-[11px] text-slate-600 dark:text-slate-400">Switch between Status Board stages and Content Formats.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="text-[11px] font-bold text-slate-600 dark:text-slate-300">Chart Filter:</label>
+                <select id="pieFilterSelect" class="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-900 dark:text-white bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 outline-none focus:border-indigo-500">
+                  <option value="status" ${state.pieFilterMode === 'status' ? 'selected' : ''}>Status Board Pie Chart</option>
+                  <option value="format" ${state.pieFilterMode === 'format' ? 'selected' : ''}>Format Pie Chart</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center gap-6 pt-1">
+              ${buildPieSvg(pieSlices)}
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 flex-1 w-full">
+                ${pieSlices.map((sl) => {
+                  const pct = anItems.length ? Math.round((sl.value / pieTotal) * 100) : 0;
+                  return `
+                    <div class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#11192e] flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-3 h-3 rounded-full shrink-0" style="background:${sl.color}"></span>
+                        <span class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">${escapeHtml(sl.label)}</span>
+                      </div>
+                      <span class="text-xs font-black text-slate-900 dark:text-white shrink-0">${sl.value} <span class="text-[10px] font-semibold text-slate-500">(${pct}%)</span></span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
         </div>
       `;
 
       $('anBackBtn').addEventListener('click', () => { state.view = 'board'; renderAll(); });
-      $('anSubTimelineBtn')?.addEventListener('click', () => { state.analyticsSubView = 'timeline'; renderAnalyticsView(filtered); });
       $('anSubCalendarBtn')?.addEventListener('click', () => { state.analyticsSubView = 'calendar'; renderAnalyticsView(filtered); });
-      $('calPrevWeekBtn')?.addEventListener('click', () => { state.calendarWeekOffset -= 1; renderAnalyticsView(filtered); });
-      $('calTodayBtn')?.addEventListener('click', () => { state.calendarWeekOffset = 0; renderAnalyticsView(filtered); });
-      $('calNextWeekBtn')?.addEventListener('click', () => { state.calendarWeekOffset += 1; renderAnalyticsView(filtered); });
-      $('analyticsView').querySelectorAll('[data-an-period]').forEach((b) => {
-        b.addEventListener('click', () => { state.analyticsPeriod = b.dataset.anPeriod; renderAnalyticsView(filtered); });
+      $('anSubNotepadBtn')?.addEventListener('click', () => { state.analyticsSubView = 'notepad'; renderAnalyticsView(filtered); });
+
+      $('analyticsView').querySelectorAll('[data-stat-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.statFilter;
+          state.analyticsStatFilter = state.analyticsStatFilter === key ? null : key;
+          renderAnalyticsView(filtered);
+        });
       });
+
+      $('closeStatListBtn')?.addEventListener('click', () => {
+        state.analyticsStatFilter = null;
+        renderAnalyticsView(filtered);
+      });
+
+      $('analyticsView').querySelectorAll('[data-stat-open-id]').forEach((row) => {
+        row.addEventListener('click', () => {
+          const it = state.items.find((x) => x.id === row.dataset.statOpenId);
+          if (it) openWorkspace(it.status, it.id);
+        });
+      });
+
+      $('analyticsView').querySelectorAll('[data-cal-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.calendarRangeMode = btn.dataset.calMode;
+          if (state.calendarRangeMode === 'customize') {
+            if (!state.calendarCustomFrom) state.calendarCustomFrom = todayIso;
+            if (!state.calendarCustomTo) state.calendarCustomTo = todayIso;
+          }
+          renderAnalyticsView(filtered);
+        });
+      });
+
+      $('calPrevBtn')?.addEventListener('click', () => {
+        if (state.calendarRangeMode === 'month') state.calendarMonthOffset -= 1;
+        else state.calendarWeekOffset -= 1;
+        renderAnalyticsView(filtered);
+      });
+      $('calResetNowBtn')?.addEventListener('click', () => {
+        state.calendarWeekOffset = 0;
+        state.calendarMonthOffset = 0;
+        renderAnalyticsView(filtered);
+      });
+      $('calNextBtn')?.addEventListener('click', () => {
+        if (state.calendarRangeMode === 'month') state.calendarMonthOffset += 1;
+        else state.calendarWeekOffset += 1;
+        renderAnalyticsView(filtered);
+      });
+
+      $('calApplyCustomBtn')?.addEventListener('click', () => {
+        const f = $('calCustomFromInput')?.value || '';
+        const t = $('calCustomToInput')?.value || '';
+        if (!f || !t) { showToast('Choose both From and To dates'); return; }
+        if (f > t) { showToast('From date cannot be after To date'); return; }
+        state.calendarCustomFrom = f;
+        state.calendarCustomTo = t;
+        renderAnalyticsView(filtered);
+      });
+
       $('analyticsView').querySelectorAll('[data-cal-item-id]').forEach((card) => {
         card.addEventListener('click', () => {
           const it = state.items.find((x) => x.id === card.dataset.calItemId);
           if (it) openWorkspace(it.status, it.id);
         });
+      });
+
+      $('pieFilterSelect')?.addEventListener('change', (e) => {
+        state.pieFilterMode = e.target.value;
+        renderAnalyticsView(filtered);
+      });
+
+      // Notepad handlers
+      $('addNoteBtn')?.addEventListener('click', () => {
+        const newNote = {
+          id: 'note_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          title: 'New Note',
+          body: '',
+          updatedAt: Date.now()
+        };
+        state.notes.unshift(newNote);
+        state.activeNoteId = newNote.id;
+        saveNotes();
+        renderAnalyticsView(filtered);
+        $('noteTitleInput')?.focus();
+      });
+
+      $('analyticsView').querySelectorAll('[data-select-note]').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.activeNoteId = b.dataset.selectNote;
+          renderAnalyticsView(filtered);
+        });
+      });
+
+      $('noteTitleInput')?.addEventListener('input', (e) => {
+        if (!activeNote) return;
+        activeNote.title = e.target.value;
+        activeNote.updatedAt = Date.now();
+        saveNotes();
+      });
+
+      $('noteBodyInput')?.addEventListener('input', (e) => {
+        if (!activeNote) return;
+        activeNote.body = e.target.value;
+        activeNote.updatedAt = Date.now();
+        saveNotes();
+      });
+
+      $('deleteNoteBtn')?.addEventListener('click', () => {
+        if (!activeNote) return;
+        state.notes = state.notes.filter((n) => n.id !== activeNote.id);
+        state.activeNoteId = state.notes[0]?.id || null;
+        saveNotes();
+        renderAnalyticsView(filtered);
+        showToast('Note deleted');
       });
     }
 
@@ -1374,7 +1721,7 @@
               <h2 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">📺 Saved Channels (${state.channels.length})</h2>
               <p class="text-[11px] font-medium text-slate-600 dark:text-slate-400">Save YouTube, Instagram, Threads, X, Reddit, Browser & news links for quick 1-click access.</p>
             </div>
-            <button id="chBackBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-900 dark:text-white bg-slate-200 hover:bg-slate-300 dark:bg-slate-800">← Back to Board</button>
+            <button id="chBackBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-900 dark:text-white bg-slate-200 hover:bg-slate-300 dark:bg-slate-800">← Back to Board</button>
           </div>
 
           <div class="rounded-xl border ${editing ? 'border-indigo-400 bg-indigo-50/60 dark:bg-indigo-500/10' : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60'} p-3.5 space-y-2.5">
@@ -1398,20 +1745,20 @@
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 pt-1">
-              <button id="chSaveBtn" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">
+              <button id="chSaveBtn" type="button" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">
                 ${editing ? '💾 Update Channel' : '➕ Add & Save Channel'}
               </button>
-              ${editing ? `<button id="chCancelEditBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200">Cancel</button>` : ''}
+              ${editing ? `<button id="chCancelEditBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200">Cancel</button>` : ''}
             </div>
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">
-            <button data-ch-filter="ALL" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${state.channelFilterIcon === 'ALL' ? 'bg-indigo-600 text-white border-indigo-600' : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}">All (${state.channels.length})</button>
+            <button type="button" data-ch-filter="ALL" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${state.channelFilterIcon === 'ALL' ? 'bg-indigo-600 text-white border-indigo-600' : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}">All (${state.channels.length})</button>
             ${CHANNEL_ICONS.map((ic) => {
               const cnt = state.channels.filter((c) => c.icon === ic.id).length;
               if (cnt === 0 && state.channelFilterIcon !== ic.id) return '';
               const active = state.channelFilterIcon === ic.id;
-              return `<button data-ch-filter="${ic.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${active ? 'bg-indigo-600 text-white border-indigo-600' : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}">${ic.icon} ${cnt}</button>`;
+              return `<button type="button" data-ch-filter="${ic.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${active ? 'bg-indigo-600 text-white border-indigo-600' : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}">${ic.icon} ${cnt}</button>`;
             }).join('')}
           </div>
 
@@ -1430,8 +1777,8 @@
                       </div>
                     </a>
                     <div class="flex items-center gap-1 shrink-0">
-                      <button data-ch-edit="${ch.id}" title="Edit channel" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-indigo-100 dark:bg-slate-800 dark:hover:bg-indigo-500/20 text-slate-700 dark:text-slate-200">✏️</button>
-                      <button data-ch-del="${ch.id}" title="Delete channel" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-rose-100 dark:bg-slate-800 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400">🗑️</button>
+                      <button type="button" data-ch-edit="${ch.id}" title="Edit channel" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-indigo-100 dark:bg-slate-800 dark:hover:bg-indigo-500/20 text-slate-700 dark:text-slate-200">✏️</button>
+                      <button type="button" data-ch-del="${ch.id}" title="Delete channel" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-rose-100 dark:bg-slate-800 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400">🗑️</button>
                     </div>
                   </div>
                 `;
@@ -1514,7 +1861,7 @@
         <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f1628] p-4 space-y-3 shadow-sm">
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">🗑️ Deleted Items (${deleted.length})</h2>
-            <button id="binBackBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white">← Back to Board</button>
+            <button id="binBackBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white">← Back to Board</button>
           </div>
           ${deleted.length ? `
             <div class="space-y-2">
@@ -1525,8 +1872,8 @@
                     <div class="text-[11px] text-slate-600 dark:text-slate-400">${it.status} • ${it.date || ''}</div>
                   </div>
                   <div class="flex gap-2">
-                    <button data-restore-id="${it.id}" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white">Restore</button>
-                    <button data-perm-del-id="${it.id}" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-600 text-white">Delete Forever</button>
+                    <button type="button" data-restore-id="${it.id}" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white">Restore</button>
+                    <button type="button" data-perm-del-id="${it.id}" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-600 text-white">Delete Forever</button>
                   </div>
                 </div>
               `).join('')}
@@ -1892,7 +2239,8 @@
             version: 1,
             updatedAt: Date.now(),
             items: lightItems,
-            channels: state.channels || []
+            channels: state.channels || [],
+            notes: state.notes || []
           });
           const metadata = fileId
             ? { name: SYNC_FILE_NAME }
@@ -1950,6 +2298,10 @@
                 state.channels = data.channels;
                 if (typeof saveChannels === 'function') saveChannels();
               }
+              if (Array.isArray(data.notes)) {
+                state.notes = data.notes;
+                if (typeof saveNotes === 'function') saveNotes();
+              }
               if (typeof origSaveLocalForDrive === 'function') origSaveLocalForDrive(true);
               if (typeof renderAll === 'function') renderAll();
               if (typeof showToast === 'function') showToast('☁️ Loaded your data from Google Drive!');
@@ -1975,6 +2327,13 @@
       const origSaveChannelsForDrive = window.saveChannels;
       window.saveChannels = function () {
         if (typeof origSaveChannelsForDrive === 'function') origSaveChannelsForDrive();
+        if (!window.isGoogleDriveConnected) return;
+        clearTimeout(driveSyncTimer);
+        driveSyncTimer = setTimeout(() => window.pushDataToGoogleDrive(true), 800);
+      };
+      const origSaveNotesForDrive = window.saveNotes;
+      window.saveNotes = function () {
+        if (typeof origSaveNotesForDrive === 'function') origSaveNotesForDrive();
         if (!window.isGoogleDriveConnected) return;
         clearTimeout(driveSyncTimer);
         driveSyncTimer = setTimeout(() => window.pushDataToGoogleDrive(true), 800);
